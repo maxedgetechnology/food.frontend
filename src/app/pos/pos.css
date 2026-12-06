@@ -1,0 +1,160 @@
+/* Custom scrollbars and transition effects specific to POS page */
+
+.pos-container {
+  /* Let flex-1 do the height sizing dynamically to accommodate header and mobile bottom nav bar */
+  overflow: hidden;
+}
+
+.menu-item {
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(255, 76, 0, 0.08);
+}
+
+.menu-item:active {
+  transform: scale(0.98);
+}
+
+.cat-tab {
+  transition: all 0.2s ease;
+}
+
+.cat-tab.active {
+  background: var(--color-forest);
+  color: var(--color-cream);
+}
+
+.order-item {
+  animation: slideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  opacity: 0;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.order-item-exit {
+  animation: slideOut 0.2s ease forwards;
+}
+
+@keyframes slideOut {
+  to {
+    opacity: 0;
+    transform: translateX(-8px);
+    height: 0;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+}
+
+.table-dot {
+  transition: all 0.2s ease;
+}
+
+.table-dot:hover {
+  transform: scale(1.1);
+}
+
+.modifier-chip {
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.modifier-chip.selected {
+  background: var(--color-forest) !important;
+  color: var(--color-cream) !important;
+  border-color: var(--color-forest) !important;
+}
+
+.qty-btn {
+  transition: all 0.15s ease;
+}
+
+.qty-btn:hover {
+  background: var(--color-forest);
+  color: var(--color-cream);
+}
+
+.qty-btn:active {
+  transform: scale(0.9);
+}
+
+.action-btn {
+  transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+  transform: translateY(-1px);
+}
+
+.action-btn:active {
+  transform: scale(0.97);
+}
+
+.pay-method {
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.pay-method.selected {
+  border-color: var(--color-forest) !important;
+  background: rgba(255, 76, 0, 0.04) !important;
+}
+
+.pay-method.selected .pay-dot {
+  background: var(--color-forest);
+  box-shadow: 0 0 0 2px var(--color-cream), 0 0 0 4px var(--color-forest);
+}
+
+.held-badge {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.num-key {
+  transition: all 0.1s ease;
+}
+
+.num-key:active {
+  background: var(--color-forest) !important;
+  color: var(--color-cream) !important;
+  transform: scale(0.95);
+}
+
+/* Mobile Bottom Navigation Bar */
+.bottom-nav-bar {
+  background: rgba(250, 247, 240, 0.85); /* Glassmorphic --color-cream */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 -4px 20px rgba(92, 74, 58, 0.05); /* Bark/5% shadow */
+}
+
+.bottom-nav-btn {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bottom-nav-btn:active {
+  transform: scale(0.95);
+}
+
