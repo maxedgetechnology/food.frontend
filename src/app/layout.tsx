@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import { EB_Garamond, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import PWAInstaller from "@/components/PWAInstaller";
 
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: "300 600",
+  style: "normal",
+  display: "swap",
 });
 
-const ebGaramond = EB_Garamond({
+const ebGaramond = localFont({
+  src: "./fonts/eb-garamond-latin.woff2",
   variable: "--font-eb-garamond",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  style: "normal",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -44,4 +48,3 @@ export default function RootLayout({
     </html>
   );
 }
-
