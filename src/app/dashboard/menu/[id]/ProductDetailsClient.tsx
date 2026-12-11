@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { getCurrencySymbol } from "../../../../utils/currency";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { 
+import {
   ArrowLeft, Edit3, Trash2, Image as ImageIcon, Save,
   TrendingUp, ShoppingBag, Star, Archive, Copy, Loader2,
   Sparkles, Flame, ShieldAlert, Activity, Info
@@ -13,12 +13,13 @@ import { TextField } from "@/components/ui/TextField";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Snackbar } from "@/components/ui/Snackbar";
+import { DEFAULT_BACKEND_URL } from "@/lib/backend";
 
 export default function ProductDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-  
+
   // Toast notifications
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -50,9 +51,9 @@ export default function ProductDetailsPage() {
     };
   };
 
-  // Helper: Direct API URL for long-running AI calls (bypasses Netlify/Next.js proxy timeouts when NEXT_PUBLIC_API_URL is set)
+  // Helper: Direct API URL for long-running AI calls (bypasses Netlify/Next.js proxy timeouts)
   const getDirectApiUrl = (path: string) => {
-    const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+    const publicApiUrl = (process.env.NEXT_PUBLIC_API_URL || DEFAULT_BACKEND_URL).trim().replace(/\/+$/, "");
     if (publicApiUrl) {
       return `${publicApiUrl}${path}`;
     }
@@ -77,7 +78,7 @@ export default function ProductDetailsPage() {
     const fetchData = async () => {
       try {
         const headers = getHeaders();
-        
+
         // Load categories to display category name or select dropdown
         const catRes = await fetch("/api/menu/categories", { headers });
         if (catRes.ok) {
@@ -88,7 +89,7 @@ export default function ProductDetailsPage() {
         const res = await fetch(`/api/menu/products/${id}`, { headers });
         if (!res.ok) throw new Error("Failed to load product details");
         const data = await res.json();
-        
+
         // Provide defaults for food-specific properties if null
         data.ingredients = data.ingredients || [];
         data.allergens = data.allergens || [];
@@ -111,7 +112,7 @@ export default function ProductDetailsPage() {
         data.orders = data.orders || Math.floor(Math.random() * 500);
         data.revenue = data.revenue || data.orders * data.price;
         data.rating = data.rating || (4.0 + Math.random()).toFixed(1);
-        
+
         setProduct(data);
       } catch (err: any) {
         triggerToast(err.message || "Error loading product");
@@ -184,12 +185,12 @@ export default function ProductDetailsPage() {
         throw new Error(errorMsg);
       }
       const updatedData = await res.json();
-      
+
       // restore mock stats
       updatedData.orders = product.orders;
       updatedData.revenue = product.revenue;
       updatedData.rating = product.rating;
-      
+
       setProduct(updatedData);
       setIsEditing(false);
       setSelectedImageFile(null);
@@ -200,7 +201,7 @@ export default function ProductDetailsPage() {
   };
 
   const handleDelete = async () => {
-    if(confirm("Are you sure you want to completely delete this product?")) {
+    if (confirm("Are you sure you want to completely delete this product?")) {
       try {
         const res = await fetch(`/api/menu/products/${id}`, {
           method: "DELETE",
@@ -277,7 +278,7 @@ export default function ProductDetailsPage() {
     try {
       const activeCategory = categories.find(c => c._id === product.categoryId);
       const currency = localStorage.getItem("my247_currency") || "NGN";
-      
+
       const res = await fetch(getDirectApiUrl("/product-content-ai/generate"), {
         method: "POST",
         headers: getHeaders(),
@@ -296,7 +297,7 @@ export default function ProductDetailsPage() {
       const responseData = await res.json();
       if (responseData.success && responseData.data) {
         const ai = responseData.data;
-        
+
         // Parse prep time string to minutes
         let prepMins = 15;
         const matches = ai.prepTime?.match(/\d+/);
@@ -401,13 +402,13 @@ export default function ProductDetailsPage() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6 font-sans">
-      
+
       {/* Back link & Actions toolbar */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <Link href="/dashboard/menu" className="inline-flex items-center gap-1.5 text-xs font-semibold text-bark/50 hover:text-forest transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back to Menu
         </Link>
-        
+
         <div className="flex flex-wrap gap-2">
           {!isEditing ? (
             <>
@@ -424,10 +425,10 @@ export default function ProductDetailsPage() {
           ) : (
             <>
               <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
-              
-              <Button 
-                variant="outlined" 
-                size="sm" 
+
+              <Button
+                variant="outlined"
+                size="sm"
                 className="text-olive border-olive/30 hover:bg-olive/5"
                 loading={generatingContent}
                 startIcon={<Sparkles className="w-3.5 h-3.5" />}
@@ -443,13 +444,13 @@ export default function ProductDetailsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* Left Col: Image, AI Optimize & Performance */}
         <div className="space-y-6">
           <div className="bg-cream border border-sand/15 rounded-2xl overflow-hidden shadow-sm flex flex-col">
             <div className="relative w-full h-64 bg-ivory">
               <img src={getProductImageSrc(product.img)} alt={product.name} className="w-full h-full object-cover" />
-              
+
               {/* Badges overlay */}
               <div className="absolute top-3 left-3 flex flex-col gap-1.5">
                 {!product.available && (
@@ -486,9 +487,9 @@ export default function ProductDetailsPage() {
             {isEditing && selectedImageFile && (
               <div className="p-3 bg-olive/5 border-t border-sand/15 flex items-center justify-between gap-2">
                 <span className="text-[10px] text-bark/60 truncate font-semibold">New Image: {selectedImageFile.name}</span>
-                <Button 
-                  variant="contained" 
-                  size="xs" 
+                <Button
+                  variant="contained"
+                  size="xs"
                   className="bg-olive hover:bg-olive-dark text-white text-[10px] font-bold"
                   loading={optimizingImage}
                   startIcon={<Sparkles className="w-3 h-3" />}
@@ -532,7 +533,7 @@ export default function ProductDetailsPage() {
 
         {/* Right Col: Details Form / Display */}
         <div className="lg:col-span-2 space-y-6">
-          
+
           {/* Main Info */}
           <div className="bg-cream border border-sand/15 rounded-2xl p-6 shadow-sm">
             <h2 className="text-xs uppercase font-bold tracking-wider text-forest mb-6 pb-2 border-b border-sand/10 flex items-center justify-between">
@@ -541,41 +542,41 @@ export default function ProductDetailsPage() {
                 <span className="text-[10px] text-bark/40 font-normal normal-case">Tip: Use AI generation for quick fill</span>
               )}
             </h2>
-            
+
             <div className="space-y-5">
-              <TextField 
-                label="Product Name" 
-                value={product.name} 
-                onChange={e => setProduct({...product, name: e.target.value})}
+              <TextField
+                label="Product Name"
+                value={product.name}
+                onChange={e => setProduct({ ...product, name: e.target.value })}
                 disabled={!isEditing}
                 className={!isEditing ? "opacity-90" : ""}
               />
-              
-              <TextField 
-                label="Description" 
+
+              <TextField
+                label="Description"
                 type="textarea"
                 rows={4}
-                value={product.desc} 
-                onChange={e => setProduct({...product, desc: e.target.value})}
+                value={product.desc}
+                onChange={e => setProduct({ ...product, desc: e.target.value })}
                 disabled={!isEditing}
                 className={!isEditing ? "opacity-90" : ""}
               />
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <TextField 
-                  label={`Price (${currencySymbol})`} 
+                <TextField
+                  label={`Price (${currencySymbol})`}
                   type="number"
-                  value={product.price} 
-                  onChange={e => setProduct({...product, price: parseFloat(e.target.value) || 0})}
+                  value={product.price}
+                  onChange={e => setProduct({ ...product, price: parseFloat(e.target.value) || 0 })}
                   disabled={!isEditing}
                   startAdornment={<span className="text-bark/40 font-serif">{currencySymbol}</span>}
                 />
-                
-                <TextField 
-                  label="Preparation Time (mins)" 
+
+                <TextField
+                  label="Preparation Time (mins)"
                   type="number"
-                  value={product.prep} 
-                  onChange={e => setProduct({...product, prep: parseInt(e.target.value) || 0})}
+                  value={product.prep}
+                  onChange={e => setProduct({ ...product, prep: parseInt(e.target.value) || 0 })}
                   disabled={!isEditing}
                   endAdornment={<span className="text-bark/40 text-xs">min</span>}
                 />
@@ -587,7 +588,7 @@ export default function ProductDetailsPage() {
                   <div className="relative flex items-center border rounded-lg overflow-hidden border-sand/20 bg-ivory focus-within:border-olive focus-within:ring-1 focus-within:ring-olive/20">
                     <select
                       value={product.categoryId}
-                      onChange={e => setProduct({...product, categoryId: e.target.value})}
+                      onChange={e => setProduct({ ...product, categoryId: e.target.value })}
                       className="w-full bg-transparent text-sm text-forest placeholder-bark/25 outline-none border-none py-2.5 px-4 cursor-pointer appearance-none"
                     >
                       {categories.map(c => (
@@ -600,15 +601,15 @@ export default function ProductDetailsPage() {
 
               {isEditing && (
                 <div className="pt-4 border-t border-sand/10 flex flex-col gap-3">
-                  <Checkbox 
-                    label="Available for ordering" 
-                    checked={product.available} 
-                    onChange={(c) => setProduct({...product, available: c})}
+                  <Checkbox
+                    label="Available for ordering"
+                    checked={product.available}
+                    onChange={(c) => setProduct({ ...product, available: c })}
                   />
-                  <Checkbox 
-                    label="Featured product listing" 
-                    checked={product.featured} 
-                    onChange={(c) => setProduct({...product, featured: c})}
+                  <Checkbox
+                    label="Featured product listing"
+                    checked={product.featured}
+                    onChange={(c) => setProduct({ ...product, featured: c })}
                   />
                 </div>
               )}
@@ -623,32 +624,32 @@ export default function ProductDetailsPage() {
 
             {isEditing ? (
               <div className="space-y-5">
-                <TextField 
-                  label="Ingredients (comma separated)" 
+                <TextField
+                  label="Ingredients (comma separated)"
                   type="textarea"
                   rows={2}
-                  placeholder="e.g. Long grain rice, Tomato paste, Red onions, Thyme" 
-                  value={product.ingredients?.join(", ") || ""} 
+                  placeholder="e.g. Long grain rice, Tomato paste, Red onions, Thyme"
+                  value={product.ingredients?.join(", ") || ""}
                   onChange={e => setProduct({
                     ...product,
                     ingredients: e.target.value.split(",").map(i => i.trim()).filter(Boolean)
                   })}
                 />
 
-                <TextField 
-                  label="Allergens (comma separated)" 
-                  placeholder="e.g. Gluten, Dairy, Eggs" 
-                  value={product.allergens?.join(", ") || ""} 
+                <TextField
+                  label="Allergens (comma separated)"
+                  placeholder="e.g. Gluten, Dairy, Eggs"
+                  value={product.allergens?.join(", ") || ""}
                   onChange={e => setProduct({
                     ...product,
                     allergens: e.target.value.split(",").map(i => i.trim()).filter(Boolean)
                   })}
                 />
 
-                <TextField 
-                  label="Dietary Labels (comma separated)" 
-                  placeholder="e.g. Halal, Vegan, Vegetarian, Gluten-Free" 
-                  value={product.dietaryLabels?.join(", ") || ""} 
+                <TextField
+                  label="Dietary Labels (comma separated)"
+                  placeholder="e.g. Halal, Vegan, Vegetarian, Gluten-Free"
+                  value={product.dietaryLabels?.join(", ") || ""}
                   onChange={e => setProduct({
                     ...product,
                     dietaryLabels: e.target.value.split(",").map(i => i.trim()).filter(Boolean)
@@ -660,7 +661,7 @@ export default function ProductDetailsPage() {
                     <label className="text-xs font-medium text-forest">Spice Level</label>
                     <select
                       value={product.spiceLevel}
-                      onChange={e => setProduct({...product, spiceLevel: e.target.value})}
+                      onChange={e => setProduct({ ...product, spiceLevel: e.target.value })}
                       className="w-full bg-ivory border border-sand/20 rounded-lg text-sm text-forest py-2.5 px-4 outline-none"
                     >
                       <option value="None">None</option>
@@ -671,27 +672,26 @@ export default function ProductDetailsPage() {
                     </select>
                   </div>
 
-                  <TextField 
-                    label="Serving Size" 
-                    placeholder="e.g. 1 plate, 350ml, 2 pieces" 
-                    value={product.servingSize} 
-                    onChange={e => setProduct({...product, servingSize: e.target.value})}
+                  <TextField
+                    label="Serving Size"
+                    placeholder="e.g. 1 plate, 350ml, 2 pieces"
+                    value={product.servingSize}
+                    onChange={e => setProduct({ ...product, servingSize: e.target.value })}
                   />
                 </div>
               </div>
             ) : (
               <div className="space-y-6">
-                
+
                 {/* Spice & Serving */}
                 <div className="flex flex-wrap gap-6 items-center">
                   <div className="flex items-center gap-2">
                     <Flame className={`w-5 h-5 ${product.spiceLevel !== "None" ? "text-terracotta fill-terracotta" : "text-bark/30"}`} />
                     <span className="text-xs text-bark/60 font-semibold">Spice Level:</span>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                      product.spiceLevel === "Hot" || product.spiceLevel === "Extra Hot" 
-                        ? "bg-terracotta/10 text-terracotta" 
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${product.spiceLevel === "Hot" || product.spiceLevel === "Extra Hot"
+                        ? "bg-terracotta/10 text-terracotta"
                         : "bg-olive/10 text-olive"
-                    }`}>
+                      }`}>
                       {product.spiceLevel}
                     </span>
                   </div>
@@ -771,9 +771,9 @@ export default function ProductDetailsPage() {
                 Custom Options & Add-ons
               </h2>
               {isEditing && (
-                <Button 
-                  variant="ghost" 
-                  size="xs" 
+                <Button
+                  variant="ghost"
+                  size="xs"
                   className="text-forest hover:text-forest-dark font-bold border border-sand/30 bg-ivory"
                   onClick={() => {
                     setProduct({
@@ -937,10 +937,10 @@ export default function ProductDetailsPage() {
             {isEditing ? (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <TextField 
-                    label="Calories (kcal)" 
+                  <TextField
+                    label="Calories (kcal)"
                     type="number"
-                    value={product.nutritionalInfo?.calories || 0} 
+                    value={product.nutritionalInfo?.calories || 0}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -949,10 +949,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Protein" 
-                    placeholder="e.g. 15g" 
-                    value={product.nutritionalInfo?.protein || ""} 
+                  <TextField
+                    label="Protein"
+                    placeholder="e.g. 15g"
+                    value={product.nutritionalInfo?.protein || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -961,10 +961,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Carbohydrates" 
-                    placeholder="e.g. 50g" 
-                    value={product.nutritionalInfo?.carbs || ""} 
+                  <TextField
+                    label="Carbohydrates"
+                    placeholder="e.g. 50g"
+                    value={product.nutritionalInfo?.carbs || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -973,10 +973,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Fat" 
-                    placeholder="e.g. 12g" 
-                    value={product.nutritionalInfo?.fat || ""} 
+                  <TextField
+                    label="Fat"
+                    placeholder="e.g. 12g"
+                    value={product.nutritionalInfo?.fat || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -988,10 +988,10 @@ export default function ProductDetailsPage() {
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <TextField 
-                    label="Fiber" 
-                    placeholder="e.g. 4g" 
-                    value={product.nutritionalInfo?.fiber || ""} 
+                  <TextField
+                    label="Fiber"
+                    placeholder="e.g. 4g"
+                    value={product.nutritionalInfo?.fiber || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -1000,10 +1000,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Sodium" 
-                    placeholder="e.g. 240mg" 
-                    value={product.nutritionalInfo?.sodium || ""} 
+                  <TextField
+                    label="Sodium"
+                    placeholder="e.g. 240mg"
+                    value={product.nutritionalInfo?.sodium || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -1012,10 +1012,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Sugar" 
-                    placeholder="e.g. 8g" 
-                    value={product.nutritionalInfo?.sugar || ""} 
+                  <TextField
+                    label="Sugar"
+                    placeholder="e.g. 8g"
+                    value={product.nutritionalInfo?.sugar || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -1024,10 +1024,10 @@ export default function ProductDetailsPage() {
                       }
                     })}
                   />
-                  <TextField 
-                    label="Servings Per Pack" 
-                    placeholder="e.g. 1 serving" 
-                    value={product.nutritionalInfo?.servingSize || ""} 
+                  <TextField
+                    label="Servings Per Pack"
+                    placeholder="e.g. 1 serving"
+                    value={product.nutritionalInfo?.servingSize || ""}
                     onChange={e => setProduct({
                       ...product,
                       nutritionalInfo: {
@@ -1040,7 +1040,7 @@ export default function ProductDetailsPage() {
               </div>
             ) : (
               <div className="flex justify-center">
-                
+
                 {/* Premium authentic style Nutrition facts label */}
                 <div className="w-full max-w-sm border-4 border-forest p-4 bg-cream font-mono text-xs text-forest select-none">
                   <h3 className="font-serif text-3xl font-extrabold text-center uppercase tracking-tight leading-none border-b-8 border-forest pb-1">Nutrition Facts</h3>
@@ -1048,7 +1048,7 @@ export default function ProductDetailsPage() {
                     <span>Serving Size</span>
                     <span className="font-bold">{product.nutritionalInfo?.servingSize || product.servingSize}</span>
                   </div>
-                  
+
                   <div className="flex justify-between items-end border-b-4 border-forest py-1.5 font-bold text-lg leading-none">
                     <span>Amount Per Serving</span>
                   </div>
@@ -1101,13 +1101,13 @@ export default function ProductDetailsPage() {
 
       </div>
 
-      <Snackbar 
-        open={toastOpen} 
-        message={toastMsg} 
+      <Snackbar
+        open={toastOpen}
+        message={toastMsg}
         onClose={() => {
           setToastOpen(false);
           setToastDuration(undefined);
-        }} 
+        }}
         autoHideDuration={toastDuration}
       />
     </div>

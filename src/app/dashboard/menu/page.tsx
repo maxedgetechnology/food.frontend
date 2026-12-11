@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/TextField";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Snackbar } from "@/components/ui/Snackbar";
+import { DEFAULT_BACKEND_URL } from "@/lib/backend";
 
 // Types
 interface Category { _id: string; name: string; }
@@ -100,9 +101,9 @@ export default function MenuPage() {
     };
   };
 
-  // Helper: Direct API URL for long-running AI calls (bypasses Netlify/Next.js proxy timeouts when NEXT_PUBLIC_API_URL is set)
+  // Helper: Direct API URL for long-running AI calls (bypasses Netlify/Next.js proxy timeouts)
   const getDirectApiUrl = (path: string) => {
-    const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+    const publicApiUrl = (process.env.NEXT_PUBLIC_API_URL || DEFAULT_BACKEND_URL).trim().replace(/\/+$/, "");
     if (publicApiUrl) {
       return `${publicApiUrl}${path}`;
     }
