@@ -1,7 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import PWAInstaller from "@/components/PWAInstaller";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+};
 
 const inter = localFont({
   src: "./fonts/inter-latin.woff2",
@@ -41,7 +48,7 @@ export default function RootLayout({
       className={`${inter.variable} ${ebGaramond.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-ivory text-forest font-sans" suppressHydrationWarning>
+      <body className="min-h-full min-h-dvh flex flex-col bg-ivory text-forest font-sans" suppressHydrationWarning>
         {children}
         <PWAInstaller />
       </body>

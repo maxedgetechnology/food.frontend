@@ -89,6 +89,36 @@ export default function WebsitePage() {
   const [businessPhone, setBusinessPhone] = useState("");
   const [businessOpenTime, setBusinessOpenTime] = useState("");
   const [businessCloseTime, setBusinessCloseTime] = useState("");
+  const [verifyingDns, setVerifyingDns] = useState(false);
+  const [dnsStatus, setDnsStatus] = useState<{ verified: boolean; message: string } | null>(null);
+
+  const handleVerifyDns = async () => {
+    const clean = customDomain.trim();
+    if (!clean) {
+      setDnsStatus({ verified: false, message: "Enter a custom domain first." });
+      return;
+    }
+    setVerifyingDns(true);
+    setDnsStatus(null);
+    try {
+      const res = await fetch(`/api/website/verify-dns?domain=${encodeURIComponent(clean)}`, {
+        headers: getHeaders(),
+      });
+      const data = await res.json();
+      if (data.verified) {
+        setDnsStatus({ verified: true, message: `DNS verified for ${clean}!` });
+      } else {
+        setDnsStatus({
+          verified: false,
+          message: data.error || "DNS records do not point to My247Food yet.",
+        });
+      }
+    } catch (err: any) {
+      setDnsStatus({ verified: false, message: err.message || "DNS verification failed." });
+    } finally {
+      setVerifyingDns(false);
+    }
+  };
 
   const updateThemeField = (field: string, value: any) => {
     setThemeContent((prev) => ({ ...prev, [field]: value }));
@@ -982,7 +1012,30 @@ export default function WebsitePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <TextField label="Free Subdomain" value={subdomain} onChange={e => setSubdomain(e.target.value)} disabled={saving} endAdornment={<span className="text-[10px] font-bold text-forest bg-forest/10 px-2 py-0.5 rounded">Active</span>} />
-                  <TextField label="Connect Custom Domain" placeholder="e.g. myrestaurant.com" value={customDomain} onChange={e => setCustomDomain(e.target.value)} disabled={saving} />
+                  <div className="space-y-2">
+                    <TextField
+                      label="Connect Custom Domain"
+                      placeholder="e.g. myrestaurant.com"
+                      value={customDomain}
+                      onChange={e => { setCustomDomain(e.target.value); setDnsStatus(null); }}
+                      disabled={saving}
+                      endAdornment={
+                        <button
+                          type="button"
+                          onClick={handleVerifyDns}
+                          disabled={verifyingDns || !customDomain.trim()}
+                          className="text-[10px] font-bold text-forest bg-forest/10 hover:bg-forest/20 px-2.5 py-1 rounded cursor-pointer disabled:opacity-40"
+                        >
+                          {verifyingDns ? "Checking..." : "Verify DNS"}
+                        </button>
+                      }
+                    />
+                    {dnsStatus && (
+                      <p className={`text-[10px] font-semibold ${dnsStatus.verified ? "text-emerald-700" : "text-amber-700"}`}>
+                        {dnsStatus.message}
+                      </p>
+                    )}
+                  </div>
                   <TextField 
                     label="Website URL Slug" 
                     placeholder="e.g. gourmet-bistro" 
@@ -1003,7 +1056,7 @@ export default function WebsitePage() {
                     <AlertCircle className="w-3.5 h-3.5 text-olive" /> DNS Setup Guide
                   </h3>
                   <p className="text-[10px] text-bark/55 leading-relaxed">
-                    Map your domain by logging into your DNS provider (GoDaddy, Namecheap) and publishing these records:
+                    Map your custom domain using real DNS records (GoDaddy, Namecheap, Cloudflare) so your storefront renders natively on mobile &amp; desktop:
                   </p>
                   <div className="space-y-1.5 text-[9px] font-mono text-bark/70">
                     <div className="flex justify-between border-b border-sand/5 pb-1">
@@ -1014,8 +1067,11 @@ export default function WebsitePage() {
                     <div className="flex justify-between">
                       <span>Type: <strong>CNAME</strong></span>
                       <span>Host: <strong>www</strong></span>
-                      <span>Points: <strong>cname.my247food.com</strong></span>
+                      <span>Points: <strong>www.my247.food</strong></span>
                     </div>
+                  </div>
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[10px] text-amber-900 leading-relaxed">
+                    <strong>Avoid Registrar Frame Forwarding / Domain Masking:</strong> HTML <code>&lt;frameset&gt;</code> masking strips mobile viewport scaling and breaks responsiveness &amp; checkout. Always use real <strong>CNAME / A</strong> DNS records (or a direct 301 redirect).
                   </div>
                 </div>
               </div>

@@ -1,6 +1,43 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import StorefrontClientLayout from "./StorefrontClientLayout";
 import { getBackendUrl } from "@/lib/backend";
+
+const RESERVED_SLUGS = ["chat", "dashboard", "pos", "support", "login", "onboarding", "site", "api", "design-system", "api-debug", "apply", "features"];
+
+export async function generateViewport({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Viewport> {
+  const { slug } = await params;
+  let themeColor = "#1A3B32";
+
+  if (slug && !RESERVED_SLUGS.includes(slug.toString().toLowerCase())) {
+    try {
+      const res = await fetch(`${getBackendUrl()}/website/public?slug=${slug}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const cfg = await res.json();
+        if (cfg.template === "templateone") {
+          themeColor = "#000000";
+        } else if (cfg.primaryColor) {
+          themeColor = cfg.primaryColor;
+        }
+      }
+    } catch (_) {
+      // Graceful fallback
+    }
+  }
+
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 5,
+    viewportFit: "cover",
+    themeColor,
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -8,7 +45,6 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const RESERVED_SLUGS = ["chat", "dashboard", "pos", "support", "login", "onboarding", "site", "api", "design-system", "api-debug", "apply", "features"];
   if (!slug || RESERVED_SLUGS.includes(slug.toString().toLowerCase())) {
     return {};
   }
@@ -67,7 +103,6 @@ export async function generateMetadata({
         { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       ],
     },
-    themeColor: primaryColor,
   };
 }
 

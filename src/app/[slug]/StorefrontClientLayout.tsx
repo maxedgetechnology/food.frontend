@@ -10,6 +10,7 @@ import {
 import { StorefrontProvider, useStorefront, palettes } from "./StorefrontContext";
 import GoogleLoginButton from "../../components/GoogleLoginButton";
 import TemplateOneShell from "../../components/storefront/templates/templateone/TemplateOneShell";
+import FrameViewportGuard from "../../components/storefront/FrameViewportGuard";
 
 const isImageSrc = (src: string) => {
   if (!src) return false;
@@ -298,8 +299,10 @@ const LayoutContent: React.FC<LayoutContentProps> = ({ children }) => {
           ? '"Plus Jakarta Sans", system-ui, sans-serif'
           : `${selectedFont}, sans-serif`,
       }}
-      className="min-h-screen flex flex-col font-sans selection:bg-[#EAA542] selection:text-white transition-colors duration-300"
+      className="min-h-dvh flex flex-col font-sans selection:bg-[#EAA542] selection:text-white transition-colors duration-300"
     >
+      {/* Mobile Frameset Viewport Recovery Guard */}
+      <FrameViewportGuard restaurantName={restaurantName} />
       {/* Dynamic Font Loader Link */}
       <link
         rel="stylesheet"

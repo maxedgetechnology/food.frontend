@@ -113,7 +113,7 @@ export default function TemplateOneShell({ children }: TemplateOneShellProps) {
 
   return (
     <div
-      className="min-h-screen flex flex-col bg-black text-white antialiased selection:bg-[#F4BC20] selection:text-black overflow-x-hidden"
+      className="min-h-dvh flex flex-col bg-black text-white antialiased selection:bg-[#F4BC20] selection:text-black overflow-x-clip"
       style={{ fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}
     >
       {/* Google Fonts for Template One */}
