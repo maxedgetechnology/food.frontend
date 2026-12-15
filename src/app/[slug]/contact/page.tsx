@@ -14,7 +14,7 @@ export default function StorefrontContactPage() {
   const [contactSuccess, setContactSuccess] = useState(false);
 
   return (
-    <div className="py-12 max-w-6xl mx-auto px-6 md:px-16 space-y-16 text-[#1A3B32]">
+    <div style={{ color: selectedTheme.textForest }} className="py-12 max-w-6xl mx-auto px-6 md:px-16 space-y-16">
       {/* Header Banner */}
       <div className="text-center space-y-4">
         <span style={{ color: selectedTheme.accent }} className="text-sm font-bold uppercase tracking-wider block">
@@ -47,8 +47,8 @@ export default function StorefrontContactPage() {
                 <Phone className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] text-[#7A8A85] block font-bold uppercase tracking-wider">Phone</span>
-                <span className="font-bold text-[#1A3B32]">{paymentSettings?.phone || "(000)-123-456"}</span>
+                <span style={{ color: selectedTheme.textMuted }} className="text-[10px] block font-bold uppercase tracking-wider">Phone</span>
+                <span style={{ color: selectedTheme.textForest }} className="font-bold">{paymentSettings?.phone || "(000)-123-456"}</span>
               </div>
             </div>
 
@@ -57,8 +57,8 @@ export default function StorefrontContactPage() {
                 <Mail className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] text-[#7A8A85] block font-bold uppercase tracking-wider">Email Support</span>
-                <span className="font-bold text-[#1A3B32]">{paymentSettings?.email || "hello@tastybites.com"}</span>
+                <span style={{ color: selectedTheme.textMuted }} className="text-[10px] block font-bold uppercase tracking-wider">Email Support</span>
+                <span style={{ color: selectedTheme.textForest }} className="font-bold">{paymentSettings?.email || "hello@tastybites.com"}</span>
               </div>
             </div>
 
@@ -67,19 +67,19 @@ export default function StorefrontContactPage() {
                 <MapPin className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] text-[#7A8A85] block font-bold uppercase tracking-wider">Address</span>
-                <span className="font-bold text-[#1A3B32]">{paymentSettings?.address || "123 Food Street, Phoenix, AZ 85001"}</span>
+                <span style={{ color: selectedTheme.textMuted }} className="text-[10px] block font-bold uppercase tracking-wider">Address</span>
+                <span style={{ color: selectedTheme.textForest }} className="font-bold">{paymentSettings?.address || "123 Food Street, Phoenix, AZ 85001"}</span>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 border-t border-[#E1DDD0]/50 pt-5">
+            <div style={{ borderColor: selectedTheme.border }} className="flex items-start gap-3 border-t pt-5">
               <div className="w-10 h-10 rounded-xl bg-[#EAA542]/10 flex items-center justify-center text-[#EAA542] shrink-0 mt-0.5">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] text-[#7A8A85] block font-bold uppercase tracking-wider">Opening Hours</span>
-                <span className="font-bold text-[#1A3B32] block">Monday - Friday: 08:00 AM - 10:00 PM</span>
-                <span className="font-bold text-[#1A3B32] block">Saturday - Sunday: 10:00 AM - 11:00 PM</span>
+                <span style={{ color: selectedTheme.textMuted }} className="text-[10px] block font-bold uppercase tracking-wider">Opening Hours</span>
+                <span style={{ color: selectedTheme.textForest }} className="font-bold block">Monday - Friday: 08:00 AM - 10:00 PM</span>
+                <span style={{ color: selectedTheme.textForest }} className="font-bold block">Saturday - Sunday: 10:00 AM - 11:00 PM</span>
               </div>
             </div>
           </div>
@@ -87,8 +87,8 @@ export default function StorefrontContactPage() {
 
         {/* Contact Message Form */}
         <div
-          style={{ borderColor: selectedTheme.border }}
-          className="border rounded-[2.5rem] p-8 md:p-10 bg-white/50 space-y-6 shadow-xs"
+          style={{ backgroundColor: selectedTheme.cardBg, borderColor: selectedTheme.border }}
+          className="border rounded-[2.5rem] p-8 md:p-10 space-y-6 shadow-xs"
         >
           <h3 style={{ color: selectedTheme.textForest }} className="font-serif text-2xl font-bold">
             Send a Message

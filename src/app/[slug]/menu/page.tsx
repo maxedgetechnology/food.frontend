@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Utensils, Plus } from "lucide-react";
 import { useStorefront } from "../StorefrontContext";
+import TemplateOneMenu from "../../../components/storefront/templates/templateone/TemplateOneMenu";
 
 const imgUrl = (img: string) => {
   const PLACEHOLDER_IMAGE = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 24 24' fill='none' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><rect width='24' height='24' rx='2' ry='2' fill='%23f9f9f9'/><rect x='3' y='3' width='18' height='18' rx='2' ry='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/></svg>";
@@ -17,6 +18,7 @@ export default function StorefrontMenuPage() {
   const router = useRouter();
   const {
     slug,
+    config,
     categories,
     products,
     addToCart,
@@ -27,6 +29,14 @@ export default function StorefrontMenuPage() {
 
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+
+  if (config?.template === "templateone") {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-black" />}>
+        <TemplateOneMenu />
+      </Suspense>
+    );
+  }
 
   // Filtering logic
   const filteredProducts = products.filter((prod) => {

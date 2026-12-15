@@ -80,6 +80,35 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Template One (Obsidian & Gold) Storefront Utilities */
+@keyframes marqueeScroll {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.ember-aura {
+  background: radial-gradient(circle at 65% 45%, rgba(215, 25, 32, 0.22) 0%, rgba(244, 188, 32, 0.12) 34%, rgba(0, 0, 0, 0) 70%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Browser Autofill Blue Tint Reset */
 input:-webkit-autofill,
 input:-webkit-autofill:hover, 

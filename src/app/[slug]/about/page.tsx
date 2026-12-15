@@ -14,7 +14,7 @@ export default function StorefrontAboutPage() {
     : "4.9";
 
   return (
-    <div className="py-12 max-w-6xl mx-auto px-6 md:px-16 space-y-16 text-[#1A3B32]">
+    <div style={{ color: selectedTheme.textForest }} className="py-12 max-w-6xl mx-auto px-6 md:px-16 space-y-16">
       {/* Header Banner */}
       <div className="text-center space-y-4">
         <span style={{ color: selectedTheme.accent }} className="text-sm font-bold uppercase tracking-wider block">
@@ -54,7 +54,7 @@ export default function StorefrontAboutPage() {
         </div>
 
         {/* Visual Showcase Box */}
-        <div style={{ borderColor: selectedTheme.border }} className="border rounded-[2.5rem] p-8 md:p-10 bg-white/50 space-y-6 shadow-xs relative overflow-hidden flex flex-col justify-between min-h-[350px]">
+        <div style={{ backgroundColor: selectedTheme.cardBg, borderColor: selectedTheme.border }} className="border rounded-[2.5rem] p-8 md:p-10 space-y-6 shadow-xs relative overflow-hidden flex flex-col justify-between min-h-[350px]">
           <div className="space-y-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A8A85] block">Our Philosophy</span>
             <h3 style={{ color: selectedTheme.textForest }} className="font-serif text-2xl font-bold italic leading-relaxed">

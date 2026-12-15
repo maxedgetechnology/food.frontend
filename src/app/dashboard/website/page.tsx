@@ -2,11 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { 
-  Save, Upload, Globe, Eye, Monitor, Smartphone, Loader2, AlertCircle
+  Save, Upload, Globe, Eye, Monitor, Smartphone, Loader2, AlertCircle,
+  Sparkles, Check, RotateCcw, Flame
 } from "lucide-react";
 import { TextField } from "@/components/ui/TextField";
 import { Button } from "@/components/ui/Button";
 import { Snackbar } from "@/components/ui/Snackbar";
+import {
+  STOREFRONT_TEMPLATES,
+  StorefrontTemplateId,
+  normalizeTemplateId,
+  buildDefaultTemplateOneContent,
+} from "@/components/storefront/templates/themeRegistry";
 
 const isImageSrc = (src: string) => {
   if (!src) return false;
@@ -43,6 +50,8 @@ interface WebsiteConfigState {
   slug: string;
   primaryColor: string;
   pwaAcronym: string;
+  template: StorefrontTemplateId;
+  themeContent: Record<string, any>;
 }
 
 export default function WebsitePage() {
@@ -68,12 +77,51 @@ export default function WebsitePage() {
   const [slug, setSlug] = useState("");
   const [primaryColor, setPrimaryColor] = useState("");
   const [pwaAcronym, setPwaAcronym] = useState("");
+  const [template, setTemplate] = useState<StorefrontTemplateId>("classic");
+  const [themeContent, setThemeContent] = useState<Record<string, any>>({});
 
   // Baseline saved configuration to detect unsaved changes
   const [savedConfig, setSavedConfig] = useState<WebsiteConfigState | null>(null);
 
-  // Business Name from Settings Page (to display in navbar preview)
+  // Business Details from Settings Page (for preview & auto-filling template copy)
   const [businessName, setBusinessName] = useState("Le Bistro");
+  const [businessAddress, setBusinessAddress] = useState("");
+  const [businessPhone, setBusinessPhone] = useState("");
+  const [businessOpenTime, setBusinessOpenTime] = useState("");
+  const [businessCloseTime, setBusinessCloseTime] = useState("");
+
+  const updateThemeField = (field: string, value: any) => {
+    setThemeContent((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const updateCraftPillar = (index: number, key: "title" | "description", value: string) => {
+    setThemeContent((prev) => {
+      const defaults = buildDefaultTemplateOneContent({
+        restaurantName: businessName,
+        address: businessAddress,
+        phone: businessPhone,
+        openTime: businessOpenTime,
+        closeTime: businessCloseTime,
+      }).craftPillars;
+      const existing = Array.isArray(prev.craftPillars) && prev.craftPillars.length === 3
+        ? prev.craftPillars.map((p: any) => ({ ...p }))
+        : defaults.map((p) => ({ ...p }));
+      existing[index] = { ...existing[index], [key]: value };
+      return { ...prev, craftPillars: existing };
+    });
+  };
+
+  const handleApplyTemplateDefaults = () => {
+    const defaults = buildDefaultTemplateOneContent({
+      restaurantName: businessName,
+      address: businessAddress,
+      phone: businessPhone,
+      openTime: businessOpenTime,
+      closeTime: businessCloseTime,
+    });
+    setThemeContent(defaults);
+    triggerToast("Populated Template One text from your business profile. Click 'Publish Live' to save.");
+  };
 
   const triggerToast = (msg: string) => {
     setToastMsg(msg);
@@ -116,6 +164,8 @@ export default function WebsitePage() {
           slug: webData.slug ?? "",
           primaryColor: webData.primaryColor ?? "",
           pwaAcronym: webData.pwaAcronym ?? "",
+          template: normalizeTemplateId(webData.template),
+          themeContent: webData.themeContent && typeof webData.themeContent === "object" ? webData.themeContent : {},
         };
 
         setHeroTitle(initialConfig.heroTitle);
@@ -132,17 +182,21 @@ export default function WebsitePage() {
         setSlug(initialConfig.slug);
         setPrimaryColor(initialConfig.primaryColor);
         setPwaAcronym(initialConfig.pwaAcronym);
+        setTemplate(initialConfig.template);
+        setThemeContent(initialConfig.themeContent);
 
         setSavedConfig(initialConfig);
 
-        // 2. Fetch businessName from settings (fail silently if errors)
+        // 2. Fetch business details from settings (fail silently if errors)
         try {
           const settingsRes = await fetch("/api/settings", { headers });
           if (settingsRes.ok) {
             const settingsData = await settingsRes.json();
-            if (settingsData.businessName) {
-              setBusinessName(settingsData.businessName);
-            }
+            if (settingsData.businessName) setBusinessName(settingsData.businessName);
+            if (settingsData.address) setBusinessAddress(settingsData.address);
+            if (settingsData.phone) setBusinessPhone(settingsData.phone);
+            if (settingsData.openTime) setBusinessOpenTime(settingsData.openTime);
+            if (settingsData.closeTime) setBusinessCloseTime(settingsData.closeTime);
           }
         } catch (e) {
           console.error("Settings load failed", e);
@@ -173,7 +227,9 @@ export default function WebsitePage() {
       keywords !== savedConfig.keywords ||
       slug !== savedConfig.slug ||
       primaryColor !== savedConfig.primaryColor ||
-      pwaAcronym !== savedConfig.pwaAcronym
+      pwaAcronym !== savedConfig.pwaAcronym ||
+      template !== savedConfig.template ||
+      JSON.stringify(themeContent) !== JSON.stringify(savedConfig.themeContent)
     )
   );
 
@@ -199,6 +255,8 @@ export default function WebsitePage() {
         slug,
         primaryColor,
         pwaAcronym,
+        template,
+        themeContent,
       };
 
       const res = await fetch("/api/website", {
@@ -229,6 +287,9 @@ export default function WebsitePage() {
         keywords: saved?.keywords ?? keywords,
         slug: saved?.slug ?? slug,
         primaryColor: saved?.primaryColor ?? primaryColor,
+        pwaAcronym: saved?.pwaAcronym ?? pwaAcronym,
+        template: normalizeTemplateId(saved?.template ?? template),
+        themeContent: saved?.themeContent && typeof saved.themeContent === "object" ? saved.themeContent : themeContent,
       };
 
       setHeroTitle(updatedConfig.heroTitle);
@@ -244,6 +305,9 @@ export default function WebsitePage() {
       setKeywords(updatedConfig.keywords);
       setSlug(updatedConfig.slug);
       setPrimaryColor(updatedConfig.primaryColor);
+      setPwaAcronym(updatedConfig.pwaAcronym);
+      setTemplate(updatedConfig.template);
+      setThemeContent(updatedConfig.themeContent);
 
       setSavedConfig(updatedConfig);
 
@@ -361,6 +425,81 @@ export default function WebsitePage() {
           
           {/* Left Side: Editor Form (3 Cols) */}
           <div data-tour-id="website-settings" className="xl:col-span-3 space-y-6">
+
+            {/* Section 0: Storefront Template Selector */}
+            <section className="bg-cream rounded-2xl border border-sand/15 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-sand/10 pb-2">
+                <h2 className="text-sm font-bold text-forest uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-forest" /> Storefront Theme Template
+                </h2>
+                <span className="text-[10px] font-bold text-bark/55 uppercase tracking-wider">
+                  {STOREFRONT_TEMPLATES.find((t) => t.id === template)?.name}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {STOREFRONT_TEMPLATES.map((tpl) => {
+                  const isSelected = template === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setTemplate(tpl.id);
+                        if (tpl.id === "templateone") {
+                          if (!primaryColor) setPrimaryColor(tpl.defaultPrimaryColor);
+                          setPalette("dark");
+                        }
+                      }}
+                      className={`text-left rounded-2xl border p-4 transition-all cursor-pointer relative ${
+                        isSelected
+                          ? "border-forest bg-forest/5 ring-2 ring-forest/15"
+                          : "border-sand/20 bg-ivory hover:border-sand/50"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div className="flex items-center gap-1.5">
+                          {tpl.swatches.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-4 h-4 rounded-full border border-black/15 shadow-xs"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                        {isSelected && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-forest text-white text-[9px] font-bold uppercase tracking-wider">
+                            <Check className="w-3 h-3" /> Active
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-serif text-base font-bold text-forest">
+                        {tpl.name}
+                      </h3>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-bark/50 mt-0.5">
+                        {tpl.tagline}
+                      </p>
+                      <p className="text-xs text-bark/70 leading-relaxed mt-2">
+                        {tpl.description}
+                      </p>
+
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {tpl.badges.map((badge) => (
+                          <span
+                            key={badge}
+                            className="px-2 py-0.5 rounded-md bg-white/80 border border-sand/20 text-[9px] font-bold text-bark/70 uppercase tracking-wider"
+                          >
+                            {badge}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
             
             {/* Section 1: Hero Banner */}
             <section className="bg-cream rounded-2xl border border-sand/15 p-5 shadow-sm space-y-4">
@@ -581,6 +720,259 @@ export default function WebsitePage() {
               </div>
             </section>
 
+            {/* Section 2B: Template One Text & Section Customization */}
+            {template === "templateone" && (
+              <section className="bg-cream rounded-2xl border border-sand/15 p-5 shadow-sm space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sand/10 pb-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-forest uppercase tracking-wider flex items-center gap-1.5">
+                      <Flame className="w-4 h-4 text-[#D71920]" /> Obsidian &amp; Gold — Text Customization
+                    </h2>
+                    <p className="text-[11px] text-bark/55 mt-0.5">
+                      Customize every banner, headline, marquee, spotlight offer, and craft pillar on your storefront.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleApplyTemplateDefaults}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ivory border border-sand/25 hover:bg-sand/10 text-[10px] font-bold uppercase tracking-wider text-forest cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Auto-Fill from Profile
+                  </button>
+                </div>
+
+                {/* Top Bar & Hero Copy */}
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-bold text-bark/55 uppercase tracking-wider">Top Bar &amp; Hero Copy</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TextField
+                      label="Top Announcement Bar"
+                      placeholder="e.g. Takeaway · Catering · Corporate Orders"
+                      value={themeContent.announcementText ?? ""}
+                      onChange={(e) => updateThemeField("announcementText", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Brand Crest Tagline"
+                      placeholder="e.g. Nigerian Takeaway & Catering"
+                      value={themeContent.brandTagline ?? ""}
+                      onChange={(e) => updateThemeField("brandTagline", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Hero Eyebrow Badge"
+                      placeholder="e.g. 111A East Street, London SE17 • Takeaway & Catering"
+                      value={themeContent.heroBadge ?? ""}
+                      onChange={(e) => updateThemeField("heroBadge", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Hero Gold Accent Line"
+                      placeholder="e.g. Cooked with Soul."
+                      value={themeContent.heroTitleAccent ?? ""}
+                      onChange={(e) => updateThemeField("heroTitleAccent", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Primary CTA Button Label"
+                      placeholder="e.g. Explore Our Menu"
+                      value={themeContent.heroCtaPrimary ?? ""}
+                      onChange={(e) => updateThemeField("heroCtaPrimary", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Opening Hours Label"
+                      placeholder="e.g. Kitchen Live: 09:00 AM – 10:00 PM"
+                      value={themeContent.hoursLabel ?? ""}
+                      onChange={(e) => updateThemeField("hoursLabel", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                </div>
+
+                {/* Marquee Ticker */}
+                <div className="space-y-2 pt-3 border-t border-sand/10">
+                  <TextField
+                    label="Gold Marquee Strip Items (one item per line)"
+                    type="textarea"
+                    rows={3}
+                    placeholder={"Freshly Prepared Daily\nAuthentic Signatures\nTakeaway · Catering · Corporate Orders"}
+                    value={
+                      Array.isArray(themeContent.marqueeItems)
+                        ? themeContent.marqueeItems.join("\n")
+                        : ""
+                    }
+                    onChange={(e) =>
+                      updateThemeField(
+                        "marqueeItems",
+                        e.target.value
+                          .split("\n")
+                          .map((line) => line.trim())
+                          .filter(Boolean),
+                      )
+                    }
+                    disabled={saving}
+                  />
+                </div>
+
+                {/* Section Headings */}
+                <div className="space-y-3 pt-3 border-t border-sand/10">
+                  <h3 className="text-[10px] font-bold text-bark/55 uppercase tracking-wider">Menu &amp; Section Headings</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TextField
+                      label="Categories Section Heading"
+                      placeholder="e.g. What Are You Craving Today?"
+                      value={themeContent.categoriesHeading ?? ""}
+                      onChange={(e) => updateThemeField("categoriesHeading", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Signatures Section Heading"
+                      placeholder="e.g. Kitchen Signatures"
+                      value={themeContent.signaturesHeading ?? ""}
+                      onChange={(e) => updateThemeField("signaturesHeading", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Menu Page Title"
+                      placeholder="e.g. Our Authentic Menu"
+                      value={themeContent.menuBannerTitle ?? ""}
+                      onChange={(e) => updateThemeField("menuBannerTitle", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Menu Live Badge"
+                      placeholder="e.g. Kitchen Firing Live"
+                      value={themeContent.menuBannerBadge ?? ""}
+                      onChange={(e) => updateThemeField("menuBannerBadge", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                  <TextField
+                    label="Menu Page Subtitle"
+                    type="textarea"
+                    rows={2}
+                    placeholder="Short intro displayed at the top of the Menu page"
+                    value={themeContent.menuBannerSubtitle ?? ""}
+                    onChange={(e) => updateThemeField("menuBannerSubtitle", e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+
+                {/* Spotlight Feature Banner */}
+                <div className="space-y-3 pt-3 border-t border-sand/10">
+                  <h3 className="text-[10px] font-bold text-bark/55 uppercase tracking-wider">Spotlight / Catering Feature Box</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TextField
+                      label="Spotlight Badge"
+                      placeholder="e.g. Catering & Corporate Orders"
+                      value={themeContent.spotlightBadge ?? ""}
+                      onChange={(e) => updateThemeField("spotlightBadge", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Spotlight Price / Offer Label"
+                      placeholder="e.g. From £5"
+                      value={themeContent.spotlightPriceLabel ?? ""}
+                      onChange={(e) => updateThemeField("spotlightPriceLabel", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Spotlight Heading"
+                      placeholder="e.g. Bringing Authentic Flavour to Your Events"
+                      value={themeContent.spotlightTitle ?? ""}
+                      onChange={(e) => updateThemeField("spotlightTitle", e.target.value)}
+                      disabled={saving}
+                    />
+                    <TextField
+                      label="Secondary Button Label"
+                      placeholder="e.g. WhatsApp 07375 108594"
+                      value={themeContent.spotlightCtaSecondary ?? ""}
+                      onChange={(e) => updateThemeField("spotlightCtaSecondary", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                  <TextField
+                    label="Spotlight Description"
+                    type="textarea"
+                    rows={2}
+                    value={themeContent.spotlightDesc ?? ""}
+                    onChange={(e) => updateThemeField("spotlightDesc", e.target.value)}
+                    disabled={saving}
+                  />
+                  <TextField
+                    label="Spotlight Highlights (up to 4 lines)"
+                    type="textarea"
+                    rows={3}
+                    value={
+                      Array.isArray(themeContent.spotlightHighlights)
+                        ? themeContent.spotlightHighlights.join("\n")
+                        : ""
+                    }
+                    onChange={(e) =>
+                      updateThemeField(
+                        "spotlightHighlights",
+                        e.target.value
+                          .split("\n")
+                          .map((line) => line.trim())
+                          .filter(Boolean),
+                      )
+                    }
+                    disabled={saving}
+                  />
+                </div>
+
+                {/* Our Craft Pillars */}
+                <div className="space-y-3 pt-3 border-t border-sand/10">
+                  <h3 className="text-[10px] font-bold text-bark/55 uppercase tracking-wider">Our Craft — 3 Brand Pillars</h3>
+                  <TextField
+                    label="Craft Section Heading"
+                    placeholder="e.g. Why Every Dish Tastes Like Home"
+                    value={themeContent.craftHeading ?? ""}
+                    onChange={(e) => updateThemeField("craftHeading", e.target.value)}
+                    disabled={saving}
+                  />
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[0, 1, 2].map((idx) => {
+                      const pillar = Array.isArray(themeContent.craftPillars)
+                        ? themeContent.craftPillars[idx] || {}
+                        : {};
+                      return (
+                        <div key={idx} className="p-3 rounded-xl bg-ivory/70 border border-sand/15 space-y-2">
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-bark/45">
+                            Pillar {idx + 1}
+                          </span>
+                          <TextField
+                            label="Title"
+                            value={pillar.title ?? ""}
+                            onChange={(e) => updateCraftPillar(idx, "title", e.target.value)}
+                            disabled={saving}
+                          />
+                          <TextField
+                            label="Description"
+                            type="textarea"
+                            rows={2}
+                            value={pillar.description ?? ""}
+                            onChange={(e) => updateCraftPillar(idx, "description", e.target.value)}
+                            disabled={saving}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <TextField
+                    label="Footer Brand Tagline"
+                    type="textarea"
+                    rows={2}
+                    value={themeContent.footerTagline ?? ""}
+                    onChange={(e) => updateThemeField("footerTagline", e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+              </section>
+            )}
+
             {/* Section 3: Domain Management */}
             <section className="bg-cream rounded-2xl border border-sand/15 p-5 shadow-sm space-y-4">
               <h2 className="text-sm font-bold text-forest uppercase tracking-wider border-b border-sand/10 pb-2 flex items-center gap-1.5">
@@ -714,6 +1106,101 @@ export default function WebsitePage() {
                 )}
 
                 {/* Website Mock Contents */}
+                {template === "templateone" ? (
+                  <div className="w-full h-full bg-black text-white overflow-y-auto overflow-x-hidden flex flex-col relative font-sans text-xs scrollbar-none pt-4">
+                    {/* Top VIP Bar */}
+                    <div className="px-3 py-1.5 bg-black border-b border-[#F4BC20]/25 text-[8px] text-[#F4BC20] uppercase tracking-wider truncate text-center">
+                      {themeContent.announcementText || `Order direct from ${businessName}`}
+                    </div>
+
+                    {/* Obsidian Glass Navbar */}
+                    <header className="px-3 py-2 flex items-center justify-between border-b border-white/10 bg-black/90">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="w-5 h-5 rounded-md border border-[#F4BC20]/60 flex items-center justify-center shrink-0">
+                          <Flame className="w-3 h-3" style={{ color: primaryColor || "#D71920" }} />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-serif font-bold text-[10px] text-white block leading-none truncate">
+                            {businessName}
+                          </span>
+                          <span className="text-[7px] uppercase tracking-widest text-[#F4BC20]/80 block truncate">
+                            {themeContent.brandTagline || "Authentic Kitchen"}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className="px-2 py-1 rounded-md text-[8px] font-bold uppercase text-white shrink-0"
+                        style={{ backgroundColor: primaryColor || "#D71920" }}
+                      >
+                        Order
+                      </span>
+                    </header>
+
+                    {/* Hero Stage */}
+                    <div className="relative p-4 space-y-2.5 bg-gradient-to-b from-[#D71920]/15 via-black to-black">
+                      <span className="inline-block px-2 py-0.5 rounded-full border border-[#F4BC20]/40 text-[7px] font-bold uppercase tracking-wider text-[#F4BC20]">
+                        {themeContent.heroBadge || "Cooked Fresh Daily"}
+                      </span>
+                      <h3 className="font-serif text-base font-extrabold text-white leading-tight">
+                        {heroTitle || businessName}
+                        {themeContent.heroTitleAccent && (
+                          <span className="block italic text-[#F4BC20]">
+                            {themeContent.heroTitleAccent}
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-[9px] text-white/70 line-clamp-2 leading-relaxed">
+                        {heroSubtitle || "Freshly prepared dishes cooked to order."}
+                      </p>
+                      <div className="rounded-xl overflow-hidden border border-[#F4BC20]/40 h-24 relative bg-neutral-900">
+                        {coverImg && (
+                          <img src={coverImg} alt="Cover" className="w-full h-full object-cover" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                        <span className="absolute bottom-2 left-2 text-[8px] font-bold uppercase tracking-wider text-[#F4BC20]">
+                          Featured Dish
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Gold Marquee Strip */}
+                    <div className="bg-[#F4BC20] text-black px-3 py-1.5 text-[8px] font-extrabold uppercase tracking-widest truncate">
+                      {Array.isArray(themeContent.marqueeItems) && themeContent.marqueeItems.length > 0
+                        ? themeContent.marqueeItems.join("  •  ")
+                        : `${businessName}  •  Fresh Daily  •  Order Direct`}
+                    </div>
+
+                    {/* Preview Cards */}
+                    <div className="p-3.5 space-y-2.5 flex-1">
+                      <p className="text-[9px] font-extrabold uppercase tracking-widest text-[#F4BC20]">
+                        {themeContent.signaturesHeading || "Signature Dishes"}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { name: "Signature Dish 1", price: "£10.00" },
+                          { name: "Signature Dish 2", price: "£12.00" },
+                        ].map((item, i) => (
+                          <div key={i} className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
+                            <p className="font-serif text-[9px] font-bold text-white truncate">{item.name}</p>
+                            <div className="flex items-center justify-between mt-1.5">
+                              <span className="text-[9px] font-extrabold text-[#F4BC20]">{item.price}</span>
+                              <span
+                                className="px-1.5 py-0.5 rounded text-[7px] font-bold text-white"
+                                style={{ backgroundColor: primaryColor || "#D71920" }}
+                              >
+                                + Add
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <footer className="p-2.5 text-center text-[8px] text-white/40 border-t border-[#F4BC20]/20 bg-black">
+                      © {new Date().getFullYear()} {businessName}
+                    </footer>
+                  </div>
+                ) : (
                 <div className={`w-full h-full ${colors.bg} overflow-y-auto overflow-x-hidden flex flex-col relative font-sans text-xs scrollbar-none pt-4`}>
                   
                   {/* Navbar */}
@@ -788,6 +1275,7 @@ export default function WebsitePage() {
                   </footer>
 
                 </div>
+                )}
 
               </div>
             </div>

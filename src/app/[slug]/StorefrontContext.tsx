@@ -17,6 +17,8 @@ export interface SiteConfig {
   userId: string;
   slug: string;
   primaryColor?: string;
+  template?: string;
+  themeContent?: Record<string, any>;
 }
 
 export interface Category { _id: string; name: string; }
@@ -290,6 +292,20 @@ export const palettes = {
     accent: "#EAA542",
     accentLight: "#FFF8ED",
     footerBg: "#FAF9F5",
+  },
+  templateone: {
+    bg: "#000000",
+    cardBg: "#0D0D0D",
+    headerBg: "rgba(0, 0, 0, 0.85)",
+    textForest: "#FFFFFF",
+    textMuted: "rgba(255, 255, 255, 0.70)",
+    buttonBg: "#D71920",
+    buttonText: "#FFFFFF",
+    border: "rgba(255, 255, 255, 0.14)",
+    tagBg: "rgba(244, 188, 32, 0.12)",
+    accent: "#F4BC20",
+    accentLight: "rgba(244, 188, 32, 0.12)",
+    footerBg: "#000000",
   },
 };
 
@@ -1202,16 +1218,27 @@ export const StorefrontProvider: React.FC<{ slug: string; children: React.ReactN
   };
 
   // Theme configuration resolve
+  const isTemplateOne = config?.template === "templateone";
   const paletteTheme = config?.palette || "classic";
-  const baseTheme = palettes[paletteTheme] || palettes.classic;
-  const selectedTheme = config?.primaryColor ? {
-    ...baseTheme,
-    textForest: config.primaryColor,
-    buttonBg: config.primaryColor,
-    buttonText: getContrastColor(config.primaryColor),
-    tagBg: config.primaryColor + "15", // 8% opacity background tag
-    accent: config.primaryColor
-  } : baseTheme;
+  const baseTheme = isTemplateOne
+    ? palettes.templateone
+    : palettes[paletteTheme] || palettes.classic;
+  const selectedTheme = isTemplateOne
+    ? {
+        ...baseTheme,
+        buttonBg: config?.primaryColor || baseTheme.buttonBg,
+        buttonText: getContrastColor(config?.primaryColor || baseTheme.buttonBg),
+      }
+    : config?.primaryColor
+      ? {
+          ...baseTheme,
+          textForest: config.primaryColor,
+          buttonBg: config.primaryColor,
+          buttonText: getContrastColor(config.primaryColor),
+          tagBg: config.primaryColor + "15", // 8% opacity background tag
+          accent: config.primaryColor,
+        }
+      : baseTheme;
 
   const currencySymbol = getCurrencySymbol(paymentSettings?.currency);
   const googleReviewUrl = paymentSettings?.googleReviewUrl || (config as any)?.googleReviewUrl || "";
