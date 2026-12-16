@@ -99,48 +99,44 @@ export default function PlatformAdminDashboard() {
     fetchData();
   }, []);
 
-  const handleUpdateCreditsSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingMerchant) return;
-    setUpdatingCredits(true);
-
+  const handleToggleSubscription = async (merchantId: string, currentlySubscribed: boolean) => {
     const token = localStorage.getItem("jwt_token");
     try {
-      const res = await fetch(`/api/platform-admin/merchants/${editingMerchant._id}/credits`, {
+      const nextSubscribed = !currentlySubscribed;
+      const res = await fetch(`/api/platform-admin/merchants/${merchantId}/subscription`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ credits: newCredits })
+        body: JSON.stringify({
+          subscribed: nextSubscribed,
+          status: nextSubscribed ? "active" : "inactive",
+          durationDays: 30,
+        }),
       });
 
       if (!res.ok) {
-        throw new Error("Failed to update merchant credits.");
+        throw new Error("Failed to update merchant subscription.");
       }
 
-      // Update local state
+      const updatedSettings = await res.json();
       setMerchants((prev) =>
         prev.map((m) =>
-          m._id === editingMerchant._id
-            ? { ...m, settings: { ...m.settings, credits: newCredits } }
-            : m
-        )
+          m._id === merchantId
+            ? { ...m, settings: { ...m.settings, ...updatedSettings } }
+            : m,
+        ),
       );
-      setEditingMerchant(null);
-      
-      // Refresh analytics
+
       const analyticsRes = await fetch("/api/platform-admin/analytics", {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (analyticsRes.ok) {
-        const analyticsData = await analyticsRes.json();
-        setAnalytics(analyticsData);
+        setAnalytics(await analyticsRes.json());
       }
     } catch (err: any) {
-      alert(err.message || "An error occurred updating credits.");
-    } finally {
-      setUpdatingCredits(false);
+      alert(err.message || "An error occurred updating subscription.");
     }
   };
 
@@ -288,7 +284,7 @@ export default function PlatformAdminDashboard() {
                 <h2 className="font-serif text-lg font-bold text-forest flex items-center gap-2">
                   <Users className="w-5 h-5 text-olive" /> Registered Merchants
                 </h2>
-                <p className="text-xs text-bark/50 mt-0.5">Manage users, adjust platform credits, and track active statuses.</p>
+                <p className="text-xs text-bark/50 mt-0.5">Manage users, $25/month Stripe subscriptions, and Basic/Premium packages.</p>
               </div>
 
               {/* Search */}
@@ -311,9 +307,8 @@ export default function PlatformAdminDashboard() {
                   <tr className="bg-ivory border-b border-sand/15 text-bark/40 font-bold uppercase tracking-wider">
                     <th className="p-4">Merchant Name & Email</th>
                     <th className="p-4">Business & Country</th>
-                    <th className="p-4">Credits</th>
-                    <th className="p-4">Setup Fee</th>
-                    <th className="p-4">Status & Plan</th>
+                    <th className="p-4">Subscription ($25/mo)</th>
+                    <th className="p-4">Status &amp; Package</th>
                     <th className="p-4">Registered Date</th>
                     <th className="p-4 text-right">Actions</th>
                   </tr>
@@ -321,7 +316,7 @@ export default function PlatformAdminDashboard() {
                 <tbody className="divide-y divide-sand/10 font-medium">
                   {filteredMerchants.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-bark/40 font-semibold bg-cream">
+                      <td colSpan={6} className="p-8 text-center text-bark/40 font-semibold bg-cream">
                         No merchants found matching your query.
                       </td>
                     </tr>
@@ -340,17 +335,29 @@ export default function PlatformAdminDashboard() {
                           <div className="text-[10px] text-bark/40 mt-0.5">{merchant.settings?.country || "Not specified"}</div>
                         </td>
                         <td className="p-4">
-                          <div className="flex items-center gap-1.5">
-                            <Coins className="w-4 h-4 text-olive" />
-                            <span className="font-bold text-sm">{(merchant.settings?.credits ?? 250).toLocaleString()}</span>
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <div className="text-[10px]">
-                            {merchant.settings?.setupFeePaid ? (
-                              <span className="text-forest flex items-center gap-0.5 font-bold">✓ Setup Paid</span>
-                            ) : (
-                              <span className="text-terracotta flex items-center gap-0.5 font-semibold">✗ Setup Pending</span>
+                          <div className="space-y-0.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                merchant.settings?.subscribed
+                                  ? merchant.settings?.subscriptionStatus === "trialing"
+                                    ? "bg-olive/15 text-olive"
+                                    : "bg-forest/10 text-forest"
+                                  : "bg-terracotta/10 text-terracotta"
+                              }`}
+                            >
+                              {merchant.settings?.subscriptionStatus === "trialing"
+                                ? "30d Trial"
+                                : merchant.settings?.subscribed
+                                  ? "$25/mo Active"
+                                  : merchant.settings?.subscriptionStatus === "past_due"
+                                    ? "Past Due"
+                                    : "Card Required"}
+                            </span>
+                            {merchant.settings?.subscriptionEndsAt && (
+                              <div className="text-[10px] text-bark/45">
+                                {merchant.settings?.subscriptionStatus === "trialing" ? "Bills:" : "Renews:"}{" "}
+                                {new Date(merchant.settings.subscriptionEndsAt).toLocaleDateString()}
+                              </div>
                             )}
                           </div>
                         </td>
@@ -365,12 +372,12 @@ export default function PlatformAdminDashboard() {
                               {merchant.status || "Active"}
                             </span>
                             <div className="text-[10px] font-bold text-bark/60">
-                              Plan: {merchant.settings?.plan || "Basic"}
+                              Package: {merchant.settings?.plan === "Premium" ? "Premium" : "Basic"}
                             </div>
                           </div>
                         </td>
                         <td className="p-4 text-bark/50">
-                          {new Date(merchant.createdAt).toLocaleDateString("en-NG", {
+                          {new Date(merchant.createdAt).toLocaleDateString("en-US", {
                             year: "numeric",
                             month: "short",
                             day: "numeric"
@@ -379,20 +386,17 @@ export default function PlatformAdminDashboard() {
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <button
-                              onClick={() => {
-                                setEditingMerchant(merchant);
-                                setNewCredits(merchant.settings?.credits ?? 250);
-                              }}
-                              className="bg-ivory border border-sand/20 hover:border-forest/35 hover:bg-forest/5 text-forest px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase transition-all cursor-pointer inline-flex items-center gap-1"
+                              onClick={() => handleToggleSubscription(merchant._id, Boolean(merchant.settings?.subscribed))}
+                              className="bg-ivory border border-sand/20 hover:border-forest/35 hover:bg-forest/5 text-forest px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase transition-all cursor-pointer"
                             >
-                              <Edit className="w-3 h-3" /> Credits
+                              {merchant.settings?.subscribed ? "Deactivate Sub" : "Activate Sub"}
                             </button>
                             
                             <button
-                              onClick={() => handleTogglePlan(merchant._id, merchant.settings?.plan || "Basic")}
+                              onClick={() => handleTogglePlan(merchant._id, merchant.settings?.plan === "Premium" ? "Premium" : "Basic")}
                               className="bg-ivory border border-sand/20 hover:border-olive/35 hover:bg-olive/5 text-olive px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase transition-all cursor-pointer"
                             >
-                              {(merchant.settings?.plan || "Basic") === "Premium" ? "Make Basic" : "Make Premium"}
+                              {merchant.settings?.plan === "Premium" ? "Make Basic" : "Make Premium"}
                             </button>
 
                             <button
@@ -424,7 +428,7 @@ export default function PlatformAdminDashboard() {
                 <h2 className="font-serif text-lg font-bold text-forest flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-olive" /> Platform Billing Transactions
                 </h2>
-                <p className="text-xs text-bark/50 mt-0.5">Audit system transactions, credits additions, and subscription histories.</p>
+                <p className="text-xs text-bark/50 mt-0.5">Audit 30-day trial activations and recurring $25/month Stripe USD billing.</p>
               </div>
 
               {/* Search */}
@@ -445,10 +449,9 @@ export default function PlatformAdminDashboard() {
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-ivory border-b border-sand/15 text-bark/40 font-bold uppercase tracking-wider">
-                    <th className="p-4">Merchant Name & Email</th>
-                    <th className="p-4">Transaction Type</th>
-                    <th className="p-4">Credits Change</th>
-                    <th className="p-4">Monetary Value</th>
+                    <th className="p-4">Merchant Name &amp; Email</th>
+                    <th className="p-4">Event Type</th>
+                    <th className="p-4">Amount (USD)</th>
                     <th className="p-4">Description</th>
                     <th className="p-4">Date</th>
                   </tr>
@@ -456,16 +459,14 @@ export default function PlatformAdminDashboard() {
                 <tbody className="divide-y divide-sand/10 font-medium">
                   {filteredBilling.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-bark/40 font-semibold bg-cream">
+                      <td colSpan={5} className="p-8 text-center text-bark/40 font-semibold bg-cream">
                         No billing transactions found matching your query.
                       </td>
                     </tr>
                   ) : (
                     filteredBilling.map((tx) => {
-                      const isUsage = tx.credits < 0;
-                      const isPurchase = tx.type === "purchase" && tx.cost > 0;
-                      const isSetup = tx.type === "setup_fee";
-                      const isPlatform = tx.type === "platform_fee";
+                      const isSubscription = tx.type === "subscription";
+                      const isTrial = tx.type === "trial_started";
 
                       return (
                         <tr key={tx._id} className="hover:bg-ivory/30 transition-colors">
@@ -476,41 +477,26 @@ export default function PlatformAdminDashboard() {
                           <td className="p-4">
                             <span
                               className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                isSetup
-                                  ? "bg-purple-100 text-purple-700"
-                                  : isPlatform
-                                  ? "bg-blue-100 text-blue-700"
-                                  : isPurchase
+                                isSubscription
                                   ? "bg-green-100 text-green-700"
-                                  : isUsage
-                                  ? "bg-orange-100 text-orange-700"
-                                  : "bg-gray-100 text-gray-700"
+                                  : isTrial
+                                    ? "bg-blue-100 text-blue-700"
+                                    : "bg-gray-100 text-gray-700"
                               }`}
                             >
-                              {tx.type?.toUpperCase()}
+                              {tx.type?.replace("_", " ").toUpperCase()}
                             </span>
                           </td>
                           <td className="p-4">
-                            <span className={`font-bold text-sm ${isUsage ? "text-terracotta" : "text-forest"}`}>
-                              {isUsage ? "" : "+"}
-                              {tx.credits?.toLocaleString()} cr
+                            <span className="font-serif text-sm font-bold text-forest">
+                              ${Number(tx.cost || 0).toFixed(2)} USD
                             </span>
-                          </td>
-                          <td className="p-4">
-                            {tx.cost ? (
-                              <span className="font-serif text-sm font-bold text-forest">
-                                {getCurrencySymbol(tx.currency)}
-                                {tx.cost?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </span>
-                            ) : (
-                              <span className="text-bark/30">-</span>
-                            )}
                           </td>
                           <td className="p-4 text-bark/70 font-light max-w-xs truncate" title={tx.description}>
                             {tx.description}
                           </td>
                           <td className="p-4 text-bark/50">
-                            {new Date(tx.createdAt).toLocaleDateString("en-NG", {
+                            {new Date(tx.createdAt).toLocaleDateString("en-US", {
                               year: "numeric",
                               month: "short",
                               day: "numeric",
@@ -555,12 +541,12 @@ export default function PlatformAdminDashboard() {
 
               <div className="bg-cream border border-sand/20 rounded-3xl p-5 shadow-md flex items-center gap-4 hover:scale-[1.02] transition-transform">
                 <div className="p-3 bg-forest/10 text-forest rounded-2xl shadow-sm">
-                  <Coins className="w-6 h-6 text-olive" />
+                  <DollarSign className="w-6 h-6 text-olive" />
                 </div>
                 <div>
-                  <div className="text-[10px] text-bark/40 font-bold uppercase tracking-wider">Credits in Circulation</div>
+                  <div className="text-[10px] text-bark/40 font-bold uppercase tracking-wider">Est. MRR ($25/mo)</div>
                   <div className="font-serif text-2xl font-bold text-forest mt-0.5">
-                    {analytics.totalCreditsInCirculation?.toLocaleString()}
+                    ${(analytics.monthlyRecurringRevenueUsd ?? 0).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -584,26 +570,26 @@ export default function PlatformAdminDashboard() {
                   <h3 className="font-serif text-base font-bold text-forest flex items-center gap-2">
                     <DollarSign className="w-4 h-4 text-olive" /> Platform Revenue Breakdown
                   </h3>
-                  <p className="text-[10px] text-bark/40 mt-0.5">Gross revenue generated through Stripe and Paystack billing.</p>
+                  <p className="text-[10px] text-bark/40 mt-0.5">Gross USD revenue generated via Stripe $25/month subscriptions.</p>
                 </div>
 
                 <div className="space-y-3 pt-2">
                   {[
-                    { curr: "USD", name: "Stripe Global", val: analytics.totalRevenue?.USD ?? 0, color: "bg-forest" },
-                    { curr: "NGN", name: "Paystack Local", val: analytics.totalRevenue?.NGN ?? 0, color: "bg-olive" },
-                    { curr: "GBP", name: "Stripe UK Setup", val: analytics.totalRevenue?.GBP ?? 0, color: "bg-purple-600" }
+                    { curr: "USD", name: "Stripe $25/mo Subscriptions", val: analytics.totalRevenue?.USD ?? 0, color: "bg-forest" },
+                    { curr: "USD", name: "Active 30-Day Trials", val: analytics.totalTrialing ?? 0, color: "bg-olive", isCount: true },
                   ].map((rev) => (
-                    <div key={rev.curr} className="flex justify-between items-center bg-ivory border border-sand/15 p-3 rounded-2xl">
+                    <div key={rev.name} className="flex justify-between items-center bg-ivory border border-sand/15 p-3 rounded-2xl">
                       <div className="flex items-center gap-2">
                         <span className={`w-2.5 h-2.5 rounded-full ${rev.color}`} />
                         <div>
-                          <span className="text-xs font-bold text-forest">{rev.curr}</span>
+                          <span className="text-xs font-bold text-forest">{rev.isCount ? "Trials" : rev.curr}</span>
                           <span className="text-[9px] text-bark/40 block leading-none mt-0.5">{rev.name}</span>
                         </div>
                       </div>
                       <span className="font-serif text-lg font-bold text-forest">
-                        {getCurrencySymbol(rev.curr)}
-                        {rev.val?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {rev.isCount
+                          ? rev.val
+                          : `$${(rev.val ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
                       </span>
                     </div>
                   ))}
@@ -615,18 +601,18 @@ export default function PlatformAdminDashboard() {
                 <div className="flex justify-between items-center">
                   <div>
                     <h3 className="font-serif text-base font-bold text-forest flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-olive" /> Credit Consumption Trends
+                      <TrendingUp className="w-4 h-4 text-olive" /> Subscription Growth Trends
                     </h3>
-                    <p className="text-[10px] text-bark/40 mt-0.5">Interactive usage metrics aggregated per active month.</p>
+                    <p className="text-[10px] text-bark/40 mt-0.5">Active 30-day trials converting to $25/month USD subscriptions.</p>
                   </div>
                   <div className="flex gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[9px] font-bold text-forest">
                       <span className="w-2 h-2 rounded-full bg-forest" />
-                      Usage
+                      Trials
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[9px] font-bold text-olive">
                       <span className="w-2 h-2 rounded-full bg-olive" />
-                      Purchases
+                      $25/mo Active
                     </span>
                   </div>
                 </div>
@@ -677,71 +663,6 @@ export default function PlatformAdminDashboard() {
         )}
       </div>
 
-      {/* EDIT CREDITS MODAL */}
-      {editingMerchant && (
-        <div className="fixed inset-0 bg-bark/85 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-          <div className="bg-cream border border-sand/20 rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-6 animate-fade-in text-left">
-            <div className="flex justify-between items-center pb-3 border-b border-sand/10">
-              <div>
-                <h3 className="font-serif text-base font-bold text-forest flex items-center gap-2">
-                  <Coins className="w-5 h-5 text-olive animate-spin" /> Adjust Merchant Credits
-                </h3>
-                <p className="text-[10px] text-bark/40 font-medium">Merchant: {editingMerchant.name}</p>
-              </div>
-              <button
-                onClick={() => setEditingMerchant(null)}
-                className="w-8 h-8 rounded-full bg-ivory hover:bg-ivory-dark border border-sand/20 flex items-center justify-center text-bark/60 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateCreditsSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-forest uppercase tracking-wider block">New Credits Amount</label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min={0}
-                    value={newCredits}
-                    onChange={(e) => setNewCredits(Math.max(0, parseInt(e.target.value) || 0))}
-                    placeholder="Enter credits amount"
-                    className="w-full bg-ivory border border-sand/20 rounded-xl pl-4 pr-16 py-3 text-sm text-forest font-bold outline-none focus:border-forest/50 transition-colors"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-bark/40 uppercase">credits</span>
-                </div>
-                <p className="text-[9px] text-bark/40 leading-relaxed font-light">
-                  This action will manually overwrite the current credit balance of the merchant. A system audit transaction will be logged.
-                </p>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingMerchant(null)}
-                  className="flex-1 bg-ivory border border-sand/20 hover:bg-sand/10 text-bark/70 py-3 rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={updatingCredits}
-                  className="flex-1 bg-forest hover:bg-forest-dark disabled:opacity-60 text-cream py-3 rounded-xl text-xs font-bold uppercase transition-colors shadow-md cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  {updatingCredits ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Save Balance</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

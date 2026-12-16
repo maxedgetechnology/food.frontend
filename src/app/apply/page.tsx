@@ -510,27 +510,27 @@ export default function ApplyPage() {
             <span className="text-[10px] uppercase tracking-[.3em] text-sand font-bold mb-4 block">Pricing Knowledge</span>
             <h2 className="font-serif text-4xl md:text-5xl font-medium mb-6">How To Talk About Pricing.</h2>
             <p className="text-cream/70 text-sm max-w-xl mx-auto">
-              247Food uses a simple, transparent credit-based pricing model. Here&apos;s what you need to know.
+              247Food uses a simple, transparent $25/month subscription with a 30-day free trial (card required to activate). Zero setup fees and zero order commissions.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 fade-up">
-            {/* Credit model */}
+            {/* Flat monthly subscription */}
             <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-sm hover:bg-white/[0.08] transition-all duration-300">
               <div className="w-14 h-14 rounded-2xl bg-sand/20 flex items-center justify-center mb-6">
                 <Zap className="w-7 h-7 text-sand" />
               </div>
-              <h4 className="font-serif text-2xl font-medium mb-4">Credit-Based Model</h4>
+              <h4 className="font-serif text-2xl font-medium mb-4">$25/Month Flat Plan</h4>
               <p className="text-sm text-cream/70 leading-relaxed mb-6">
-                Each order processed = 1 credit. Restaurants only pay for what they actually use. No contracts, no lock-ins, no fixed subscriptions.
+                Start with a full 30-day free trial ($0 charged today, card required via Stripe to activate), then $25/month USD auto-billed. Unlimited orders and zero setup fees.
               </p>
               <div className="bg-forest-dark p-4 rounded-2xl border border-white/5">
                 <p className="text-xs text-sand font-bold uppercase tracking-wider mb-2">Key Points:</p>
                 <ul className="space-y-1.5 text-xs text-cream/90">
-                  <li>• 1 Order = 1 Credit</li>
-                  <li>• Small base fee + per-credit price</li>
+                  <li>• 30-day free trial (card required to activate)</li>
+                  <li>• Flat $25/month USD via Stripe after trial</li>
+                  <li>• Zero setup fees &amp; zero per-order credits</li>
                   <li>• Cancel anytime — no contracts</li>
-                  <li>• Scale up or down freely</li>
                 </ul>
               </div>
             </div>
@@ -548,7 +548,7 @@ export default function ApplyPage() {
                 <p className="text-xs text-sand font-bold uppercase tracking-wider mb-2">Savings Example:</p>
                 <p className="text-xs text-cream/90">2,000 orders/month at £25 AOV:</p>
                 <p className="text-xs text-cream/90 mt-1">Delivery App: <span className="text-terracotta font-bold">£10,000/mo</span> in commission</p>
-                <p className="text-xs text-cream/90">247Food: <span className="text-sand font-bold">~£350/mo</span> total</p>
+                <p className="text-xs text-cream/90">247Food: <span className="text-sand font-bold">$25/mo</span> flat total</p>
               </div>
             </div>
 
@@ -565,7 +565,7 @@ export default function ApplyPage() {
                 <p className="text-xs text-sand font-bold uppercase tracking-wider mb-2">247Food Advantage:</p>
                 <ul className="space-y-1.5 text-xs text-cream/90">
                   <li>• All-in-one — replaces POS + 8 other tools</li>
-                  <li>• Usage-based — pay for orders, not features</li>
+                  <li>• Flat $25/month — unlimited orders, zero commissions</li>
                   <li>• No hardware lock-in</li>
                 </ul>
               </div>

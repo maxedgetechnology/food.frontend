@@ -71,9 +71,9 @@ const TOURS: TourDefinition[] = [
         placement: "right",
       },
       {
-        target: "credits-widget",
-        title: "Platform Credits",
-        description: "Your credit balance is shown here. Credits are consumed per API call. Click to purchase more credits anytime — they never expire.",
+        target: "subscription-widget",
+        title: "Monthly Subscription ($25/mo)",
+        description: "View your 30-day free trial status, Basic/Premium package, or manage your Stripe billing card anytime from here.",
         placement: "bottom",
       },
       {

@@ -110,8 +110,7 @@ const calculatorConfig = {
     aovMin: 10,
     aovMax: 100,
     aovStep: 1,
-    creditPrice: 0.15,
-    baseFee: 50,
+    monthlySubscription: 25,
     legacyPosBase: 300,
     legacyPosRate: 0.02,
     deliveryRate: 0.20,
@@ -121,8 +120,7 @@ const calculatorConfig = {
     aovMin: 10,
     aovMax: 100,
     aovStep: 1,
-    creditPrice: 0.15,
-    baseFee: 50,
+    monthlySubscription: 20, // ~$25 USD equivalent
     legacyPosBase: 300,
     legacyPosRate: 0.02,
     deliveryRate: 0.20,
@@ -132,8 +130,7 @@ const calculatorConfig = {
     aovMin: 5000,
     aovMax: 50000,
     aovStep: 500,
-    creditPrice: 100,
-    baseFee: 30000,
+    monthlySubscription: 38000, // ~$25 USD equivalent
     legacyPosBase: 150000,
     legacyPosRate: 0.015,
     deliveryRate: 0.15,
@@ -1173,7 +1170,7 @@ export default function LandingPage() {
               Calculate Your Real Savings.
             </h2>
             <p className="text-lg text-bark/70 leading-relaxed">
-              Compare your current operational costs with our transparent, usage-based credit model. Only pay for what you process.
+              Compare your current operational costs with our simple flat <strong>$25/month</strong> subscription (starting with a 30-day free trial). Unlimited orders, zero setup fees.
             </p>
           </div>
 
@@ -1186,7 +1183,7 @@ export default function LandingPage() {
               ? monthlyOrders * aov * cfg.deliveryRate
               : cfg.legacyPosBase + (monthlyOrders * aov * cfg.legacyPosRate);
 
-            const my247Cost = cfg.baseFee + (monthlyOrders * cfg.creditPrice);
+            const my247Cost = cfg.monthlySubscription;
             const savings = Math.max(0, currentCost - my247Cost);
             const roi = my247Cost > 0 ? (savings / my247Cost) * 100 : 0;
 
@@ -1284,9 +1281,9 @@ export default function LandingPage() {
                   <div className="mt-8 pt-6 border-t border-sand/15 flex items-center justify-between text-xs text-bark/50">
                     <div className="flex items-center gap-1.5">
                       <div className="w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />
-                      <span>Credit pricing: 1 Order = 1 Credit ({cfg.currency}{cfg.creditPrice} / credit)</span>
+                      <span>Flat pricing: $25/month USD via Stripe (30-day free trial)</span>
                     </div>
-                    <span>No contracts. Zero fixed subscriptions.</span>
+                    <span>Zero setup fees. Unlimited orders.</span>
                   </div>
                 </div>
 
@@ -1314,7 +1311,7 @@ export default function LandingPage() {
                         <span className="font-semibold text-cream/90">{cfg.currency}{Math.round(currentCost).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-cream/70">my247.food Cost ({monthlyOrders.toLocaleString()} Credits):</span>
+                        <span className="text-cream/70">my247.food Flat Monthly Cost ($25/mo):</span>
                         <span className="font-semibold text-sand">{cfg.currency}{Math.round(my247Cost).toLocaleString()}</span>
                       </div>
                     </div>

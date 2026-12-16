@@ -35,7 +35,9 @@ interface PlatformUser {
   phone?: string;
   businessName: string;
   status: "Active" | "Suspended";
-  credits: number;
+  plan?: "Basic" | "Premium";
+  subscribed?: boolean;
+  subscriptionStatus?: string;
 }
 
 interface ChatMessage {
@@ -55,7 +57,9 @@ const INITIAL_DEMO_USERS: PlatformUser[] = [
     phone: "+1 (555) 234-5678",
     businessName: "My 247Food Restaurant",
     status: "Active",
-    credits: 250
+    plan: "Premium",
+    subscribed: true,
+    subscriptionStatus: "active"
   },
   {
     _id: "user-2",
@@ -64,43 +68,9 @@ const INITIAL_DEMO_USERS: PlatformUser[] = [
     phone: "+1 (555) 876-5432",
     businessName: "Storefront Restaurant",
     status: "Active",
-    credits: 450
-  },
-  {
-    _id: "user-3",
-    name: "Sofia",
-    email: "sofia@247shop.com",
-    phone: "+1 (555) 345-6789",
-    businessName: "My 247Shop",
-    status: "Active",
-    credits: 160
-  },
-  {
-    _id: "user-4",
-    name: "Solanix Frax",
-    email: "maxedgetechnology@gmail.com",
-    phone: "+1 (555) 901-2345",
-    businessName: "Storefront Restaurant",
-    status: "Active",
-    credits: 350
-  },
-  {
-    _id: "user-5",
-    name: "Sofia Martinez",
-    email: "sofiamartinez@247food.com",
-    phone: "+1 (555) 456-7890",
-    businessName: "Bistro Gourmet",
-    status: "Active",
-    credits: 520
-  },
-  {
-    _id: "user-6",
-    name: "Golden Dragon",
-    email: "contact@goldendragon.com",
-    phone: "+1 (555) 567-8901",
-    businessName: "Golden Dragon Express",
-    status: "Active",
-    credits: 180
+    plan: "Basic",
+    subscribed: true,
+    subscriptionStatus: "trialing"
   }
 ];
 
@@ -122,6 +92,7 @@ export default function CleanUsersChatPage() {
     pin: "1234",
     phone: "",
     currency: "USD",
+    plan: "Basic",
     bankName: "",
     accountNo: "",
     sortCode: ""
@@ -163,21 +134,21 @@ export default function CleanUsersChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isProcessing]);
 
-  // Adjust credits
-  const handleAdjustCredits = (userId: string, amount: number) => {
-    setUsersList((prev) =>
-      prev.map((u) => (u._id === userId ? { ...u, credits: Math.max(0, u.credits + amount) } : u))
-    );
-
+  // Toggle merchant package (Basic / Premium)
+  const handleTogglePlan = (userId: string) => {
     const targetUser = usersList.find((u) => u._id === userId);
-    const newCreds = targetUser ? Math.max(0, targetUser.credits + amount) : amount;
+    const nextPlan: "Basic" | "Premium" = targetUser?.plan === "Premium" ? "Basic" : "Premium";
+
+    setUsersList((prev) =>
+      prev.map((u) => (u._id === userId ? { ...u, plan: nextPlan } : u))
+    );
 
     fetch("/api/public-chat/command", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        prompt: `credits ${userId} ${amount}`,
-        actionPayload: { action: "adjust_credits", userId, amount }
+        prompt: `toggle plan ${userId}`,
+        actionPayload: { action: "toggle_plan", userId, plan: nextPlan }
       })
     }).catch(() => {});
 
@@ -187,7 +158,7 @@ export default function CleanUsersChatPage() {
         id: `act-${Date.now()}`,
         sender: "assistant",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        text: `Added +${amount} credits to ${targetUser?.name || "Merchant"}. New balance: ${newCreds} Credits.`,
+        text: `Updated package for ${targetUser?.name || "Merchant"} to ${nextPlan}.`,
         replyType: "action_result"
       }
     ]);
@@ -242,7 +213,9 @@ export default function CleanUsersChatPage() {
       phone: createForm.phone.trim() || "N/A",
       businessName: createForm.businessName.trim(),
       status: "Active",
-      credits: 250
+      plan: createForm.plan === "Premium" ? "Premium" : "Basic",
+      subscribed: false,
+      subscriptionStatus: "inactive"
     };
 
     setUsersList((prev) => [newMerchant, ...prev]);
@@ -266,6 +239,7 @@ export default function CleanUsersChatPage() {
       pin: "1234",
       phone: "",
       currency: "USD",
+      plan: "Basic",
       bankName: "",
       accountNo: "",
       sortCode: ""
@@ -281,7 +255,7 @@ export default function CleanUsersChatPage() {
         id: `act-${Date.now()}`,
         sender: "assistant",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        text: `Created new merchant **${newMerchant.businessName}** (${newMerchant.email}).\n• Pay on Delivery: Enabled\n• Pay with Account / Bank Transfer: Enabled (${bankDetailsStr})\n• Credits: 250 CR`,
+        text: `Created new merchant **${newMerchant.businessName}** (${newMerchant.email}).\n• Package: **${newMerchant.plan}** ($25/mo after 30-day free trial — card required to activate)\n• Pay on Delivery: Enabled\n• Pay with Account / Bank Transfer: Enabled (${bankDetailsStr})`,
         replyType: "action_result"
       }
     ]);
@@ -336,15 +310,14 @@ export default function CleanUsersChatPage() {
         botResponse.replyType = "users_list";
         botResponse.data = { users: fetchedUsers };
       } else if (lower.includes("stat") || lower.includes("analytic") || lower.includes("overview")) {
-        const totalRevenue = fetchedUsers.reduce((sum, u) => sum + (u.credits || 0) * 1.5, 2450);
-        const totalCredits = fetchedUsers.reduce((sum, u) => sum + (u.credits || 0), 0);
+        const activeSubs = fetchedUsers.filter((u) => u.subscribed).length;
         botResponse.text = "Operational overview metrics:";
         botResponse.replyType = "stats_overview";
         botResponse.data = {
           totalUsers: fetchedUsers.length,
-          totalRevenue: Math.round(totalRevenue),
+          totalRevenue: activeSubs * 25,
           totalOrders: 124,
-          totalCreditsInCirculation: totalCredits
+          activeSubscriptions: activeSubs
         };
       } else if (lower.includes("order")) {
         botResponse.text = "Latest storefront and POS orders:";
@@ -489,19 +462,19 @@ export default function CleanUsersChatPage() {
                             </div>
                           </div>
 
-                          {/* Right: Credits Badge & Actions (No Overlap) */}
+                          {/* Right: Package Badge & Actions */}
                           <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap sm:flex-nowrap pt-1.5 sm:pt-0 border-t sm:border-t-0 border-sand/10">
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold shrink-0 whitespace-nowrap">
-                              {u.credits ?? 0} CR
+                              {u.plan === "Premium" ? "Premium" : "Basic"}
                             </span>
 
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
-                                onClick={() => handleAdjustCredits(u._id, 100)}
+                                onClick={() => handleTogglePlan(u._id)}
                                 className="px-2.5 py-1 rounded-lg bg-[#ff4c00] hover:bg-[#d64000] text-white text-[10px] font-bold transition-colors cursor-pointer shrink-0 shadow-2xs whitespace-nowrap"
-                                title="Add 100 Credits"
+                                title="Switch Basic / Premium Package"
                               >
-                                +100 CR
+                                {u.plan === "Premium" ? "Make Basic" : "Make Premium"}
                               </button>
                               <button
                                 onClick={() => handleToggleStatus(u._id)}
@@ -537,8 +510,8 @@ export default function CleanUsersChatPage() {
                     <div className="text-sm font-bold text-amber-700">{msg.data.totalOrders}</div>
                   </div>
                   <div className="bg-ivory border border-sand/20 rounded-xl p-2 text-center">
-                    <div className="text-[10px] font-bold text-bark/60 uppercase">Credits</div>
-                    <div className="text-sm font-bold text-[#ff4c00]">{msg.data.totalCreditsInCirculation}</div>
+                    <div className="text-[10px] font-bold text-bark/60 uppercase">$25/mo Subs</div>
+                    <div className="text-sm font-bold text-[#ff4c00]">{msg.data.activeSubscriptions ?? 0}</div>
                   </div>
                 </div>
               )}
@@ -747,16 +720,29 @@ export default function CleanUsersChatPage() {
                 </div>
               </div>
 
+              {/* Account Package Selector (Basic / Premium) */}
+              <div>
+                <label className="font-bold text-bark block mb-1">Account Package</label>
+                <select
+                  value={createForm.plan}
+                  onChange={(e) => setCreateForm({ ...createForm, plan: e.target.value })}
+                  className="w-full bg-cream/50 border border-sand/20 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#ff4c00]"
+                >
+                  <option value="Basic">Basic Package ($25/mo after 30-day free trial)</option>
+                  <option value="Premium">Premium Package ($25/mo after 30-day free trial)</option>
+                </select>
+              </div>
+
               {/* Automatic Features Info Badge */}
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 space-y-1 text-[11px] text-emerald-800">
                 <div className="flex items-center gap-1.5 font-bold">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Auto-Enabled Gateways
+                  Auto-Enabled Gateways &amp; Billing
                 </div>
                 <div className="flex flex-col gap-0.5 text-emerald-700 pl-5">
                   <span>• Pay on Delivery (Enabled)</span>
                   <span>• Pay with Account / Bank Transfer (Enabled)</span>
-                  <span>• Allocated 250 Starter Credits</span>
+                  <span>• 30-Day Free Trial → $25/mo via Stripe (Card required on login)</span>
                 </div>
               </div>
 

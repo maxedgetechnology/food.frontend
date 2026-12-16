@@ -27,12 +27,12 @@ export default function SettingsPage() {
   const [deliveryRadius, setDeliveryRadius] = useState("5");
   const [deliveryFee, setDeliveryFee] = useState("2.50");
   const [notifications, setNotifications] = useState({ email: true, sms: false, push: true });
-  const [plan, setPlan] = useState("Starter");
+  const [plan, setPlan] = useState("Basic");
+  const [subscriptionStatus, setSubscriptionStatus] = useState("inactive");
   const [currency, setCurrency] = useState("NGN");
   const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [currencyDropdownOpen, setCurrencyDropdownOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState("");
-  const [credits, setCredits] = useState(250);
 
   // Domain states
   const [websiteConfig, setWebsiteConfig] = useState<any>(null);
@@ -92,7 +92,8 @@ export default function SettingsPage() {
         sms: data.notifySms ?? false,
         push: data.notifyPush ?? true,
       });
-      setPlan(data.plan || "Starter");
+      setPlan(data.plan === "Premium" ? "Premium" : "Basic");
+      setSubscriptionStatus(data.subscriptionStatus || "inactive");
       setCurrency(data.currency || "NGN");
       setGoogleReviewUrl(data.googleReviewUrl || "");
 
@@ -158,16 +159,6 @@ export default function SettingsPage() {
     const role = localStorage.getItem("user_role") || "Owner";
     setUserRole(role);
     fetchSettings();
-
-    const storedCredits = localStorage.getItem("my247_credits");
-    if (storedCredits) setCredits(parseInt(storedCredits));
-
-    const handleCreditsUpdate = () => {
-      const updated = localStorage.getItem("my247_credits");
-      if (updated) setCredits(parseInt(updated));
-    };
-    window.addEventListener("my247_credits_update", handleCreditsUpdate);
-    return () => window.removeEventListener("my247_credits_update", handleCreditsUpdate);
   }, []);
 
   // Save Settings
@@ -431,18 +422,33 @@ export default function SettingsPage() {
             </AccordionContent>
           </AccordionItem>
 
-          {/* Platform Credits & Billing */}
+          {/* Account Package & $25/mo Subscription */}
           <AccordionItem value="billing">
-            <AccordionTrigger className="bg-ivory rounded-lg px-4 py-2 text-forest font-medium">Platform Credits & Billing</AccordionTrigger>
+            <AccordionTrigger className="bg-ivory rounded-lg px-4 py-2 text-forest font-medium">Account Package &amp; $25/mo Subscription</AccordionTrigger>
             <AccordionContent className="pt-4 space-y-4">
-              <TextField label="Available Platform Credits" value={credits.toLocaleString()} disabled />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TextField label="Account Package" value={plan === "Premium" ? "Premium" : "Basic"} disabled />
+                <TextField
+                  label="Monthly Subscription ($25/mo USD via Stripe)"
+                  value={
+                    subscriptionStatus === "trialing"
+                      ? "30-Day Free Trial Active"
+                      : subscriptionStatus === "active"
+                        ? "Active ($25/month)"
+                        : subscriptionStatus === "past_due"
+                          ? "Past Due — Update Card"
+                          : "Card Activation Required"
+                  }
+                  disabled
+                />
+              </div>
               <Button 
                 variant="outlined" 
                 size="sm" 
                 startIcon={<CreditCard className="w-4 h-4" />}
                 onClick={() => window.dispatchEvent(new Event("my247_open_subscription"))}
               >
-                Buy Platform Credits
+                Manage $25/mo Stripe Subscription
               </Button>
             </AccordionContent>
           </AccordionItem>

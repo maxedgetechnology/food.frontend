@@ -222,46 +222,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         }
       }
 
-      if (response.status === 403) {
-        try {
-          const clone = response.clone();
-          const data = await clone.json();
-          if (data?.message && data.message.toLowerCase().includes("credits")) {
-            window.dispatchEvent(new Event("my247_open_subscription"));
-          }
-        } catch (e) {
-          // ignore JSON parsing issues
-        }
-      }
-      
-      try {
-        const remainingCredits = response.headers.get("x-remaining-credits");
-        if (remainingCredits !== null) {
-          localStorage.setItem("my247_credits", remainingCredits);
-          window.dispatchEvent(new Event("my247_credits_update"));
-        }
-      } catch (e) {
-        // Safe check in case response headers reading throws
-      }
-      
       return response;
     };
     return () => {
       window.fetch = originalFetch;
-    };
-  }, []);
-
-  // Listen to local storage updates for credits
-  useEffect(() => {
-    const handleCreditsUpdate = () => {
-      const storedCredits = localStorage.getItem("my247_credits");
-      if (storedCredits) {
-        setCredits(parseInt(storedCredits));
-      }
-    };
-    window.addEventListener("my247_credits_update", handleCreditsUpdate);
-    return () => {
-      window.removeEventListener("my247_credits_update", handleCreditsUpdate);
     };
   }, []);
 
@@ -361,72 +325,78 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
-  // Onboarding trial / Conversion engine state
+  // Platform Subscription & Package state (Stripe-only USD $25/mo after 30-day free trial)
   const [welcomeSeen, setWelcomeSeen] = useState(true);
-  const [unseenReferrals, setUnseenReferrals] = useState<string[]>([]);
   const [demoMode, setDemoMode] = useState(false);
-  const [trialStart, setTrialStart] = useState<number | null>(null);
-  const [trialExpired, setTrialExpired] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
-  const [trialExtended, setTrialExtended] = useState(false);
-  const [credits, setCredits] = useState<number>(250);
+  const [cardOnFile, setCardOnFile] = useState(false);
+  const [hasUsedTrial, setHasUsedTrial] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string>("inactive");
+  const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
+  const [subscriptionEndsAt, setSubscriptionEndsAt] = useState<number | null>(null);
+  const [accountPlan, setAccountPlan] = useState<"Basic" | "Premium">("Basic");
   const [isPremium, setIsPremium] = useState(false);
 
-  // Billing and subscription modal states
+  // Subscription modal states
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
-  const [billingCurrency, setBillingCurrency] = useState<"NGN" | "USD">("USD");
-  const [hasDiscountOffer, setHasDiscountOffer] = useState(false);
-  const [discountAccepted, setDiscountAccepted] = useState(false);
-  const [remainingTimeText, setRemainingTimeText] = useState("");
-  const [customPurchaseCredits, setCustomPurchaseCredits] = useState<number>(5000);
-
+  const [startingCheckout, setStartingCheckout] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
   const [country, setCountry] = useState<string>("");
-  const [setupFeePaid, setSetupFeePaid] = useState<boolean>(true);
-  const [referralCode, setReferralCode] = useState<string>("");
-  const [referralsCount, setReferralsCount] = useState<number>(0);
 
-  const handlePayLayoutSetupFee = async () => {
+  const handleStartSubscriptionCheckout = async () => {
+    setStartingCheckout(true);
     try {
-      localStorage.setItem("my247_pending_setup_fee_payment", "true");
-      
       const callbackUrl = `${window.location.origin}/dashboard`;
-      let email = localStorage.getItem("jwt_email") || "sofia@247food.com";
-      if (!email.includes("@")) {
-        email = "sofia@247food.com";
-      }
-
+      const email = localStorage.getItem("jwt_email") || "";
       const tokenVal = localStorage.getItem("jwt_token");
-      const res = await fetch("/api/payments/stripe/setup-fee-session", {
+
+      const res = await fetch("/api/payments/subscription/checkout", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${tokenVal}`,
+          Authorization: `Bearer ${tokenVal}`,
         },
-        body: JSON.stringify({
-          email,
-          callbackUrl,
-        }),
+        body: JSON.stringify({ email, callbackUrl }),
       });
 
+      const data = await res.json();
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to initialize Stripe setup fee payment.");
+        throw new Error(data.message || "Failed to initialize Stripe subscription checkout.");
       }
 
-      const data = await res.json();
       window.location.href = data.checkoutUrl;
     } catch (err: any) {
-      alert(err.message || "An error occurred while initiating setup fee payment.");
+      alert(err.message || "Unable to start Stripe checkout. Please try again.");
+      setStartingCheckout(false);
+    }
+  };
+
+  const handleOpenBillingPortal = async () => {
+    setOpeningPortal(true);
+    try {
+      const tokenVal = localStorage.getItem("jwt_token");
+      const res = await fetch("/api/payments/subscription/portal", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${tokenVal}`,
+        },
+        body: JSON.stringify({ returnUrl: window.location.href }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to open Stripe Billing Portal.");
+      }
+      window.location.href = data.url;
+    } catch (err: any) {
+      alert(err.message || "Unable to open Stripe Billing Portal.");
+      setOpeningPortal(false);
     }
   };
 
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareRef = useRef<HTMLDivElement>(null);
-
-  const [referralDropdownOpen, setReferralDropdownOpen] = useState(false);
-  const [referralCopied, setReferralCopied] = useState(false);
-  const referralRef = useRef<HTMLDivElement>(null);
 
   // Setup Progress Checklist
   const [checklist, setChecklist] = useState({
@@ -437,6 +407,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     published: false,
   });
 
+  const applySettingsPayload = useCallback((data: any) => {
+    if (!data) return;
+    if (data.country !== undefined) {
+      setCountry(data.country);
+      localStorage.setItem("my247_country", data.country);
+    }
+    if (data.currency !== undefined) {
+      localStorage.setItem("my247_currency", data.currency);
+    }
+    if (data.welcomeSeen !== undefined) {
+      setWelcomeSeen(Boolean(data.welcomeSeen));
+      localStorage.setItem("my247_welcome_seen", data.welcomeSeen ? "true" : "false");
+    }
+    if (data.demoMode !== undefined) {
+      setDemoMode(Boolean(data.demoMode));
+      localStorage.setItem("my247_demo_mode", data.demoMode ? "true" : "false");
+    }
+    const normalizedPlan: "Basic" | "Premium" = data.plan === "Premium" ? "Premium" : "Basic";
+    setAccountPlan(normalizedPlan);
+    setIsPremium(normalizedPlan === "Premium");
+    localStorage.setItem("my247_plan", normalizedPlan);
+
+    if (data.subscribed !== undefined) {
+      setSubscribed(Boolean(data.subscribed));
+      localStorage.setItem("my247_subscribed", data.subscribed ? "true" : "false");
+    }
+    if (data.cardOnFile !== undefined) setCardOnFile(Boolean(data.cardOnFile));
+    if (data.hasUsedTrial !== undefined) setHasUsedTrial(Boolean(data.hasUsedTrial));
+    if (data.subscriptionStatus !== undefined) setSubscriptionStatus(data.subscriptionStatus || "inactive");
+    if (data.trialEndsAt !== undefined) setTrialEndsAt(data.trialEndsAt || null);
+    if (data.subscriptionEndsAt !== undefined) setSubscriptionEndsAt(data.subscriptionEndsAt || null);
+  }, []);
+
   const refreshSettings = useCallback(() => {
     const tokenVal = localStorage.getItem("jwt_token");
     if (!tokenVal) return;
@@ -446,36 +449,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         "Content-Type": "application/json",
       },
     })
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => {
-        if (data) {
-          if (data.country !== undefined) {
-            setCountry(data.country);
-            localStorage.setItem("my247_country", data.country);
-          }
-          if (data.setupFeePaid !== undefined) {
-            setSetupFeePaid(data.setupFeePaid);
-          }
-          if (data.plan !== undefined) {
-            localStorage.setItem("my247_plan", data.plan);
-            setIsPremium(data.plan === "Premium");
-          }
-          if (data.credits !== undefined && data.credits !== null) {
-            setCredits(data.credits);
-            localStorage.setItem("my247_credits", data.credits.toString());
-          }
-          if (data.referralCode !== undefined) {
-            setReferralCode(data.referralCode);
-            localStorage.setItem("my247_referral_code", data.referralCode);
-          }
-          if (data.referralsCount !== undefined) {
-            setReferralsCount(data.referralsCount);
-            localStorage.setItem("my247_referrals_count", data.referralsCount.toString());
-          }
-        }
-      })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => applySettingsPayload(data))
       .catch(() => {});
-  }, []);
+  }, [applySettingsPayload]);
 
   useEffect(() => {
     window.addEventListener("my247_state_update", refreshSettings);
@@ -689,7 +666,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         .catch(() => { });
     }
 
-    // Fetch settings from API first to sync database settings to localStorage if logged in
+    // Fetch settings from API first to sync database settings
     if (token) {
       fetch("/api/settings", {
         headers: {
@@ -697,52 +674,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           "Content-Type": "application/json",
         },
       })
-        .then((r) => r.ok ? r.json() : null)
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (data) {
-            if (data.unseenReferrals && data.unseenReferrals.length > 0) {
-              setUnseenReferrals(data.unseenReferrals);
-            }
-             if (data.trialStart !== undefined && data.trialStart !== null) {
-              localStorage.setItem("my247_trial_start", data.trialStart.toString());
-            }
-            if (data.welcomeSeen !== undefined) {
-              localStorage.setItem("my247_welcome_seen", data.welcomeSeen ? "true" : "false");
-            }
-            if (data.subscribed !== undefined) {
-              localStorage.setItem("my247_subscribed", data.subscribed ? "true" : "false");
-            }
-            if (data.trialExtended !== undefined) {
-              localStorage.setItem("my247_extended", data.trialExtended ? "true" : "false");
-            }
-            if (data.currency !== undefined) {
-              localStorage.setItem("my247_currency", data.currency);
-            }
-            if (data.demoMode !== undefined) {
-              localStorage.setItem("my247_demo_mode", data.demoMode ? "true" : "false");
-            }
-            if (data.discountApplied !== undefined) {
-              localStorage.setItem("my247_discount_applied", data.discountApplied ? "true" : "false");
-            }
-            if (data.credits !== undefined && data.credits !== null) {
-              localStorage.setItem("my247_credits", data.credits.toString());
-            }
-            if (data.country !== undefined) {
-              localStorage.setItem("my247_country", data.country);
-            }
-            if (data.plan !== undefined) {
-              localStorage.setItem("my247_plan", data.plan);
-              setIsPremium(data.plan === "Premium");
-            }
-            if (data.setupFeePaid !== undefined) {
-              setSetupFeePaid(data.setupFeePaid);
-            }
-            if (data.referralCode !== undefined) {
-              localStorage.setItem("my247_referral_code", data.referralCode);
-            }
-            if (data.referralsCount !== undefined) {
-              localStorage.setItem("my247_referrals_count", data.referralsCount.toString());
-            }
+            applySettingsPayload(data);
             if (data.businessName) {
               localStorage.setItem("my247_business_name", data.businessName);
               if (!localStorage.getItem("website_slug")) {
@@ -756,26 +691,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 setLiveSlug(derivedSlug);
               }
             }
-
-            // Sync local React states
-            setWelcomeSeen(localStorage.getItem("my247_welcome_seen") === "true");
-            setDemoMode(localStorage.getItem("my247_demo_mode") === "true");
-            const startVal = localStorage.getItem("my247_trial_start");
-            setTrialStart(startVal ? parseInt(startVal) : null);
-            setSubscribed(localStorage.getItem("my247_subscribed") === "true");
-            setTrialExtended(localStorage.getItem("my247_extended") === "true");
-            setBillingCurrency((localStorage.getItem("my247_currency") || "NGN") as "NGN" | "USD");
-            setCredits(parseInt(localStorage.getItem("my247_credits") || "250"));
-            setCountry(localStorage.getItem("my247_country") || "");
-            setReferralCode(localStorage.getItem("my247_referral_code") || "");
-            setReferralsCount(parseInt(localStorage.getItem("my247_referrals_count") || "0"));
-            setIsPremium(localStorage.getItem("my247_plan") === "Premium");
-
             window.dispatchEvent(new Event("my247_state_update"));
-            window.dispatchEvent(new Event("my247_credits_update"));
           }
         })
-        .catch(() => { })
+        .catch(() => {})
         .finally(() => {
           setLoadingSettings(false);
         });
@@ -783,145 +702,43 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setLoadingSettings(false);
     }
 
-    // Trial state loads
     const welcome = localStorage.getItem("my247_welcome_seen") === "true";
     setWelcomeSeen(welcome);
+    setDemoMode(localStorage.getItem("my247_demo_mode") === "true");
+    setSubscribed(localStorage.getItem("my247_subscribed") === "true");
+    const cachedPlan = localStorage.getItem("my247_plan") === "Premium" ? "Premium" : "Basic";
+    setAccountPlan(cachedPlan);
+    setIsPremium(cachedPlan === "Premium");
 
-    const demo = localStorage.getItem("my247_demo_mode") === "true";
-    setDemoMode(demo);
-
-    let startVal = localStorage.getItem("my247_trial_start");
-    if (!startVal && welcome) {
-      startVal = Date.now().toString();
-      localStorage.setItem("my247_trial_start", startVal);
-    }
-    setTrialStart(startVal ? parseInt(startVal) : null);
-
-    const sub = localStorage.getItem("my247_subscribed") === "true";
-    setSubscribed(sub);
-
-    const ext = localStorage.getItem("my247_extended") === "true";
-    setTrialExtended(ext);
-
-    const storedCredits = localStorage.getItem("my247_credits");
-    setCredits(storedCredits ? parseInt(storedCredits) : 250);
-
-    const storedCurr = localStorage.getItem("my247_currency") || "NGN";
-    setBillingCurrency(storedCurr as "NGN" | "USD");
-
-    const storedReferral = localStorage.getItem("my247_referral_code") || "";
-    setReferralCode(storedReferral);
-    const storedReferralsCount = parseInt(localStorage.getItem("my247_referrals_count") || "0");
-    setReferralsCount(storedReferralsCount);
-
-    // Handle redirect success from Stripe/Paystack subscription
+    // Handle Stripe redirect success for $25/month subscription (30-day free trial)
     const params = new URLSearchParams(window.location.search);
     const status = params.get("status");
-    const pMethod = params.get("payment_method");
-    if (status === "success" && pMethod) {
-      const pendingSub = localStorage.getItem("my247_pending_subscription");
-      const pendingCredits = localStorage.getItem("my247_pending_credits_purchase");
-      const pendingPlatformFee = localStorage.getItem("my247_pending_platform_fee_payment");
-      const pendingSetupFee = localStorage.getItem("my247_pending_setup_fee_payment");
-      if (pendingSub) {
-        localStorage.setItem("my247_subscribed", "true");
-        localStorage.removeItem("my247_pending_subscription");
-        setSubscribed(true);
-        syncSettingsToBackend({ subscribed: true, plan: pendingSub });
-
-        // Clean URL parameters
-        window.history.replaceState({}, document.title, "/dashboard");
-        alert(`Thank you for subscribing to the ${pendingSub} Plan! Your store is now fully activated.`);
-      } else if (pendingCredits) {
-        const creditsVal = parseInt(pendingCredits);
-        const costVal = parseFloat(localStorage.getItem("my247_pending_credits_cost") || "0");
-        const currencyVal = localStorage.getItem("my247_pending_credits_currency") || "NGN";
-
-        localStorage.removeItem("my247_pending_credits_purchase");
-        localStorage.removeItem("my247_pending_credits_cost");
-        localStorage.removeItem("my247_pending_credits_currency");
-
-        const tokenVal = localStorage.getItem("jwt_token");
-        fetch("/api/payments/purchase-credits", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenVal}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            credits: creditsVal,
-            cost: costVal,
-            currency: currencyVal,
-            paymentMethod: pMethod,
-          }),
+    const sessionId = params.get("session_id");
+    if (status === "success" && sessionId && token) {
+      fetch("/api/payments/subscription/confirm", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sessionId }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) {
+            applySettingsPayload(data);
+            setShowSubscriptionModal(false);
+            alert(
+              data.subscriptionStatus === "trialing"
+                ? "Account activated! Your 30-day free trial has started ($0.00 charged today). After 30 days, your card will be auto-billed $25/month."
+                : "Subscription active! Your account is now activated at $25/month.",
+            );
+          }
         })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data) {
-              localStorage.setItem("my247_credits", data.credits.toString());
-              localStorage.setItem("my247_subscribed", "true");
-              setSubscribed(true);
-              setCredits(data.credits);
-              alert(`Success! You have purchased ${creditsVal.toLocaleString()} credits. Your balance is now ${data.credits.toLocaleString()} credits.`);
-              window.dispatchEvent(new Event("my247_credits_update"));
-              refreshSettings();
-            }
-          })
-          .catch((err) => console.error("Error confirming credit purchase:", err))
-          .finally(() => {
-            window.history.replaceState({}, document.title, "/dashboard");
-          });
-      } else if (pendingPlatformFee) {
-        const amountUsd = parseFloat(pendingPlatformFee);
-        localStorage.removeItem("my247_pending_platform_fee_payment");
-        const tokenVal = localStorage.getItem("jwt_token");
-        fetch("/api/payments/pay-platform-fee", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenVal}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            amountUsd,
-            paymentMethod: pMethod,
-          }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data) {
-              alert(`Success! You have paid $${amountUsd.toFixed(2)} USD towards your annual platform fee.`);
-              refreshSettings();
-            }
-          })
-          .catch((err) => console.error("Error confirming platform fee payment:", err))
-          .finally(() => {
-            window.history.replaceState({}, document.title, "/dashboard");
-          });
-      } else if (pendingSetupFee) {
-        localStorage.removeItem("my247_pending_setup_fee_payment");
-        const tokenVal = localStorage.getItem("jwt_token");
-        fetch("/api/payments/pay-setup-fee", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenVal}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            paymentMethod: pMethod,
-          }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data) {
-              alert(`Success! Your one-time UK setup fee of £50.00 GBP has been paid.`);
-              refreshSettings();
-            }
-          })
-          .catch((err) => console.error("Error confirming setup fee payment:", err))
-          .finally(() => {
-            window.history.replaceState({}, document.title, "/dashboard");
-          });
-      }
+        .catch((err) => console.error("Error confirming Stripe subscription:", err))
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
     }
 
     const updateChecklist = () => {
@@ -953,41 +770,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       window.removeEventListener("my247_state_update", updateChecklist);
       window.removeEventListener("my247_open_subscription", openSubscription);
     };
-  }, [welcomeSeen]);
-
-  // Countdown timer effect
-  useEffect(() => {
-    if (!trialStart) return;
-
-    let modalShown = false;
-
-    const checkTimer = () => {
-      const now = Date.now();
-      const duration = 48 * 3600 * 1000; // 48 hours
-      const elapsed = now - trialStart;
-      const remaining = duration - elapsed;
-
-      if (remaining <= 0) {
-        setTrialExpired(true);
-        setRemainingTimeText("Trial Expired");
-        // Auto-show credit purchase trigger if they have no credits and modal hasn't been shown in this effect instance
-        if (credits <= 0 && !modalShown) {
-          setShowSubscriptionModal(true);
-          modalShown = true;
-        }
-      } else {
-        setTrialExpired(false);
-        const hrs = Math.floor(remaining / 3600000);
-        const mins = Math.floor((remaining % 3600000) / 60000);
-        const secs = Math.floor((remaining % 60000) / 1000);
-        setRemainingTimeText(`${hrs}h ${mins}m ${secs}s left`);
-      }
-    };
-
-    checkTimer();
-    const interval = setInterval(checkTimer, 1000);
-    return () => clearInterval(interval);
-  }, [trialStart, credits]);
+  }, [welcomeSeen, applySettingsPayload]);
 
   const syncSettingsToBackend = (payload: any) => {
     const token = typeof window !== "undefined" ? localStorage.getItem("jwt_token") : null;
@@ -1000,26 +783,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       },
       body: JSON.stringify(payload),
     })
-      .then((r) => r.ok ? r.json() : null)
-      .catch(() => { });
-  };
-
-  const handleDismissReferrals = async () => {
-    setUnseenReferrals([]);
-    const token = localStorage.getItem("jwt_token");
-    if (token) {
-      try {
-        await fetch("/api/settings/dismiss-referrals", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        });
-      } catch (err) {
-        console.error("Failed to dismiss referrals notification", err);
-      }
-    }
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => {});
   };
 
   const signOut = () => {
@@ -1033,141 +798,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.push("/");
   };
 
-  // Welcome modal handlers
+  // Welcome modal handler
   const handleStartBuilding = () => {
     localStorage.setItem("my247_welcome_seen", "true");
-    const start = Date.now().toString();
-    localStorage.setItem("my247_trial_start", start);
-    setTrialStart(parseInt(start));
     setWelcomeSeen(true);
-    syncSettingsToBackend({ welcomeSeen: true, trialStart: parseInt(start) });
+    syncSettingsToBackend({ welcomeSeen: true });
     window.dispatchEvent(new Event("my247_state_update"));
-    // Auto-launch guided assist mode after welcome
     setTimeout(() => window.dispatchEvent(new Event("my247_start_guided_tour")), 500);
-  };
-
-
-
-  // Purchase credits checkout action
-  const handleBuyCredits = async (creditAmount: number) => {
-    if (creditAmount < 5000) {
-      alert("Minimum credit purchase is 5,000 credits.");
-      return;
-    }
-
-    let cost = 0;
-    let curr: "NGN" | "USD" | "GBP" = billingCurrency as any;
-
-    if (country === "United Kingdom") {
-      curr = "GBP";
-      cost = Number((creditAmount / 1500).toFixed(2));
-    } else if (billingCurrency === "NGN") {
-      cost = creditAmount; // 1 credit = 1 NGN
-    } else {
-      cost = creditAmount / 1000; // 1 credit = 0.001 USD
-    }
-
-    try {
-      localStorage.setItem("my247_pending_credits_purchase", creditAmount.toString());
-      localStorage.setItem("my247_pending_credits_cost", cost.toString());
-      localStorage.setItem("my247_pending_credits_currency", curr);
-
-      const callbackUrl = `${window.location.origin}/dashboard`;
-      let email = localStorage.getItem("jwt_email") || "sofia@247food.com";
-      if (!email.includes("@")) {
-        email = "sofia@247food.com";
-      }
-
-      if (curr === "USD" || curr === "GBP") {
-        // Stripe checkout session
-        const res = await fetch("/api/payments/stripe/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            merchantId: "platform", // SaaS Platform Billing
-            amount: cost,
-            currency: curr,
-            email,
-            callbackUrl,
-          }),
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.message || "Failed to initialize Stripe checkout.");
-        }
-
-        const data = await res.json();
-        window.location.href = data.checkoutUrl;
-      } else {
-        // Paystack checkout session
-        const res = await fetch("/api/payments/paystack/initialize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            merchantId: "platform", // SaaS Platform Billing
-            amount: cost,
-            email,
-            callbackUrl,
-          }),
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.message || "Failed to initialize Paystack checkout.");
-        }
-
-        const data = await res.json();
-        window.location.href = data.checkoutUrl;
-      }
-    } catch (err: any) {
-      alert(err.message || "Something went wrong initializing your credit checkout. Please try again.");
-    }
   };
 
   const handleCloseSubscription = () => {
     setShowSubscriptionModal(false);
   };
 
-  const handleExtendTrial = () => {
-    const currentStart = parseInt(localStorage.getItem("my247_trial_start") || Date.now().toString());
-    const newStart = currentStart + 3 * 3600 * 1000;
-    localStorage.setItem("my247_trial_start", newStart.toString());
-    localStorage.setItem("my247_extended", "true");
-    setTrialStart(newStart);
-    setTrialExtended(true);
-    setTrialExpired(false);
-    syncSettingsToBackend({ trialStart: newStart, trialExtended: true });
-    alert("Trial extended by 3 hours! Explore the dashboard features freely.");
-    window.dispatchEvent(new Event("my247_state_update"));
-  };
-
-  // Developer bypass tool for testing expired trial flow
-  const forceExpireTrial = () => {
-    const startVal = (Date.now() - 49 * 3600 * 1000).toString(); // Set to 49 hours ago
-    localStorage.setItem("my247_trial_start", startVal);
-    setTrialStart(parseInt(startVal));
-    setTrialExpired(true);
-    setShowSubscriptionModal(true);
-    syncSettingsToBackend({ trialStart: parseInt(startVal) });
-    alert("Trial expired! (Developer test mode)");
-  };
-
-  const toggleCurrencySetting = (curr: "NGN" | "USD") => {
-    setBillingCurrency(curr);
-    localStorage.setItem("my247_currency", curr);
-    syncSettingsToBackend({ currency: curr });
-    window.dispatchEvent(new Event("my247_state_update"));
-  };
-
-  // Click outside listener to close share and referral popovers
+  // Click outside listener to close share popover
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (shareRef.current && !shareRef.current.contains(e.target as Node)) {
         setShareOpen(false);
-      }
-      if (referralRef.current && !referralRef.current.contains(e.target as Node)) {
-        setReferralDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -1224,14 +872,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const initials = currentUser.slice(0, 2).toUpperCase();
 
-  const isEditorRoute = pathname !== "/dashboard";
-  const isFrozen = false; // Everything is credit based, no trial expiry lock
+  const trialDaysLeft = trialEndsAt
+    ? Math.max(0, Math.ceil((trialEndsAt - Date.now()) / (24 * 60 * 60 * 1000)))
+    : 0;
 
   return (
     <div className="h-screen w-screen flex overflow-hidden bg-ivory font-sans relative">
 
-      {/* Welcome Screen Choice Overlay (Phase 1) */}
-      {!welcomeSeen && (
+      {/* Welcome Screen Choice Overlay */}
+      {!welcomeSeen && subscribed && (
         <div className="fixed inset-0 bg-bark/85 backdrop-blur-md z-[100] flex items-center justify-center p-4">
           <div className="bg-cream border border-sand/20 rounded-3xl p-8 max-w-sm w-full shadow-2xl text-center space-y-6 animate-fade-in font-sans">
             <div className="w-16 h-16 bg-forest/10 text-forest rounded-2xl flex items-center justify-center mx-auto shadow-md">
@@ -1240,9 +889,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             <div className="space-y-2">
               <h2 className="font-serif text-2xl font-bold text-forest">Welcome to my247.food</h2>
-              <p className="text-xs font-semibold text-bark/60">Your store setup is complete!</p>
+              <p className="text-xs font-semibold text-bark/60">Your {accountPlan} store is ready!</p>
               <p className="text-[11px] text-bark/50 leading-relaxed max-w-xs mx-auto font-light">
-                Explore every single feature. Everything is credit-based, and your credits <strong>never expire</strong>.
+                Enjoy unlimited orders, zero setup fees, and full platform access on your <strong>$25/month</strong> plan.
               </p>
             </div>
 
@@ -1258,16 +907,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       )}
 
-      {/* Subscription billing modal (Phase 3) */}
+      {/* Monthly Subscription Modal ($25/mo Stripe USD + 30-Day Free Trial) */}
       {showSubscriptionModal && (
         <div className="fixed inset-0 bg-bark/80 backdrop-blur-md z-[90] flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-cream border border-sand/20 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 animate-fade-in my-8">
+          <div className="bg-cream border border-sand/20 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-fade-in my-8">
             <div className="flex justify-between items-center pb-4 border-b border-sand/10">
               <div>
                 <h2 className="font-serif text-2xl font-bold text-forest flex items-center gap-2">
-                  <Coins className="w-6 h-6 text-olive animate-pulse" /> Buy Platform Credits
+                  <CreditCard className="w-6 h-6 text-olive" /> Platform Subscription
                 </h2>
-                <p className="text-xs text-bark/50">Purchase credits to run your API requests in real time.</p>
+                <p className="text-xs text-bark/55">
+                  Account Package: <strong className="text-forest">{accountPlan}</strong> · Billed in USD via Stripe
+                </p>
               </div>
               <button
                 onClick={handleCloseSubscription}
@@ -1277,95 +928,73 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </button>
             </div>
 
-            {/* Pay-as-you-go policy alert */}
-            <div className="bg-forest/5 border border-forest/15 rounded-2xl p-4 text-xs space-y-2 text-forest animate-pulse">
-              <p className="font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-olive animate-spin" /> Pay-As-You-Go Platform</p>
-              <p className="font-light leading-relaxed">
-                Credits are only charged when APIs are executed (1 credit per API call). There are no monthly recurring subscriptions, and your purchased credits <strong>never expire</strong>.
-              </p>
+            <div className="bg-white border border-sand/20 rounded-2xl p-5 space-y-4">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-olive">
+                    {!hasUsedTrial ? "30-Day Free Trial Included" : "Monthly Platform Plan"}
+                  </span>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="font-serif text-4xl font-bold text-forest">$25</span>
+                    <span className="text-xs text-bark/55 font-semibold">/ month USD</span>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-forest/10 text-forest">
+                  {accountPlan} Package
+                </span>
+              </div>
+
+              <ul className="space-y-2 text-xs text-bark/75 border-t border-sand/10 pt-3">
+                <li>• <strong>$0.00 charged today</strong> — full 30-day free trial for new accounts</li>
+                <li>• Card required upfront via Stripe; auto-debited <strong>$25.00 USD/month</strong> after 30 days</li>
+                <li>• Zero setup fees, zero credits, zero per-order commissions</li>
+                <li>• Cancel or update your card anytime in one click</li>
+              </ul>
+
+              {subscribed && subscriptionEndsAt && (
+                <div className="bg-ivory rounded-xl p-3 text-xs text-forest flex items-center justify-between">
+                  <span className="font-semibold">
+                    {subscriptionStatus === "trialing" ? "Free Trial Ends (First $25 Charge)" : "Next Auto-Billing Date"}
+                  </span>
+                  <span className="font-bold">
+                    {new Date(subscriptionEndsAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Currency switcher / UK lock */}
-            {country === "United Kingdom" ? (
-              <div className="bg-forest/5 border border-forest/15 rounded-2xl p-4 text-xs space-y-1 text-forest text-center">
-                <p className="font-bold flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-olive animate-spin" /> UK Billing Rules
-                </p>
-                <p className="font-light leading-relaxed">
-                  Your store region is locked to the United Kingdom. Billing is processed in <strong>GBP (£)</strong> at a rate of <strong>1,500 credits per £1 GBP</strong>.
-                </p>
-              </div>
+            {subscribed && cardOnFile ? (
+              <button
+                onClick={handleOpenBillingPortal}
+                disabled={openingPortal}
+                className="w-full bg-forest hover:bg-forest-dark disabled:opacity-60 text-cream py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+              >
+                {openingPortal ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                <span>{openingPortal ? "Opening Stripe Portal..." : "Manage Card / Cancel in Stripe"}</span>
+              </button>
             ) : (
-              <div className="flex justify-between items-center bg-ivory border border-sand/15 p-3 rounded-2xl">
-                <span className="text-xs font-bold text-forest uppercase tracking-wider">Billing Currency</span>
-                <div className="bg-white border border-sand/20 p-1 rounded-xl flex gap-1">
-                  <button
-                    onClick={() => toggleCurrencySetting("NGN")}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${billingCurrency === "NGN" ? "bg-forest text-cream shadow-sm" : "text-bark/50 hover:text-forest"}`}
-                  >
-                    Nigeria (₦)
-                  </button>
-                  <button
-                    onClick={() => toggleCurrencySetting("USD")}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${billingCurrency === "USD" ? "bg-forest text-cream shadow-sm" : "text-bark/50 hover:text-forest"}`}
-                  >
-                    Global ($)
-                  </button>
-                </div>
-              </div>
+              <button
+                onClick={handleStartSubscriptionCheckout}
+                disabled={startingCheckout}
+                className="w-full bg-forest hover:bg-forest-dark disabled:opacity-60 text-cream py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+              >
+                {startingCheckout ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                <span>
+                  {startingCheckout
+                    ? "Redirecting to Stripe..."
+                    : !hasUsedTrial
+                      ? "Add Card & Start 30-Day Free Trial ($0 Today)"
+                      : "Subscribe Now — $25/month via Stripe"}
+                </span>
+              </button>
             )}
 
-            {/* Custom credits input form */}
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-forest uppercase tracking-wider block">Credits Amount to Purchase</label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min={5000}
-                    step={1000}
-                    value={customPurchaseCredits}
-                    onChange={(e) => setCustomPurchaseCredits(Math.max(0, parseInt(e.target.value) || 0))}
-                    placeholder="Enter credits amount (min 5,000)"
-                    className="w-full bg-ivory border border-sand/20 rounded-xl pl-4 pr-16 py-3.5 text-sm text-forest font-bold outline-none focus:border-forest/50 transition-colors"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-bark/40 uppercase">credits</span>
-                </div>
-                {customPurchaseCredits < 5000 && (
-                  <p className="text-[10px] text-terracotta font-semibold">Minimum purchase is 5,000 credits.</p>
-                )}
-              </div>
-
-              {/* Price Calculation details */}
-              <div className="bg-cream border border-sand/15 rounded-2xl p-4 flex justify-between items-center shadow-sm">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-bark/40">Total Cost</p>
-                  <p className="font-serif text-3xl font-bold text-forest">
-                    {country === "United Kingdom"
-                      ? `£${(customPurchaseCredits / 1500).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : billingCurrency === "NGN"
-                      ? `₦${customPurchaseCredits.toLocaleString()}`
-                      : `$${(customPurchaseCredits / 1000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                  </p>
-                </div>
-                <div className="text-right text-[10px] text-bark/40 font-medium">
-                  <p>Rate: {country === "United Kingdom" ? "£1.00 = 1,500 cr" : billingCurrency === "NGN" ? "₦1,000 = 1,000 cr" : "$1.00 = 1,000 cr"}</p>
-                  <p className="mt-0.5">Pay via {country === "United Kingdom" ? "Stripe" : billingCurrency === "NGN" ? "Paystack" : "Stripe"}</p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => handleBuyCredits(customPurchaseCredits)}
-              disabled={customPurchaseCredits < 5000}
-              className="w-full bg-forest hover:bg-forest-dark disabled:opacity-55 disabled:cursor-not-allowed text-cream py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
-            >
-              <CreditCard className="w-4 h-4 animate-bounce" />
-              <span>Checkout & Buy Credits</span>
-            </button>
-
-            <p className="text-[10px] text-bark/40 text-center">
-              All transactions are encrypted and secured. Access will be unlocked immediately upon successful payment confirmation.
+            <p className="text-[10px] text-bark/45 text-center">
+              Payments are securely processed in USD by Stripe. We never store your card details on our servers.
             </p>
           </div>
         </div>
@@ -1622,83 +1251,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Trial Countdown Widget Disabled */}
-
-            {/* Credits Widget */}
+            {/* Package & Monthly Subscription Status Pill */}
             <div
-              data-tour-id="credits-widget"
+              data-tour-id="subscription-widget"
               onClick={() => setShowSubscriptionModal(true)}
-              className={`flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer select-none ${
-                credits <= 0
-                  ? "bg-terracotta/10 border-terracotta/30 text-terracotta hover:bg-terracotta/20 animate-pulse"
-                  : "bg-forest/10 border-forest/20 text-forest hover:bg-forest/20"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer select-none ${
+                !subscribed
+                  ? "bg-terracotta/10 border-terracotta/30 text-terracotta hover:bg-terracotta/20"
+                  : subscriptionStatus === "trialing"
+                    ? "bg-olive/10 border-olive/30 text-olive hover:bg-olive/20"
+                    : "bg-forest/10 border-forest/20 text-forest hover:bg-forest/20"
               }`}
-              title="Click to buy more credits"
+              title="Manage your $25/month subscription"
             >
-              <Coins className={`w-3.5 h-3.5 animate-pulse ${credits <= 0 ? "text-terracotta" : "text-forest"}`} />
+              <CreditCard className="w-3.5 h-3.5 shrink-0" />
               <span>
-                <span className="hidden sm:inline">Credits: </span>
-                {credits.toLocaleString()} {credits <= 0 ? "(Recharge)" : ""}
+                {!subscribed
+                  ? "Activate ($0 Trial)"
+                  : subscriptionStatus === "trialing"
+                    ? `Trial · ${trialDaysLeft}d left`
+                    : "$25/mo Active"}
+              </span>
+              <span className="hidden md:inline px-1.5 py-0.5 rounded bg-black/5 text-[9px] uppercase tracking-wider">
+                {accountPlan}
               </span>
             </div>
-
-            {/* Referral Widget */}
-            {referralCode && (
-              <div ref={referralRef} className="relative">
-                <button
-                  onClick={() => setReferralDropdownOpen(!referralDropdownOpen)}
-                  className="flex items-center gap-1 bg-olive/10 border border-olive/20 text-[10px] sm:text-[11px] font-bold text-olive px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-lg hover:bg-olive/20 transition-all cursor-pointer select-none"
-                  title="Refer & Earn Free Credits"
-                >
-                  <Sparkles className="w-3.5 h-3.5 animate-pulse text-olive" />
-                  <span>Refer & Earn</span>
-                </button>
-
-                {referralDropdownOpen && (
-                  <div className="absolute right-0 top-11 w-72 sm:w-80 bg-cream border border-sand/15 rounded-2xl shadow-xl p-4 sm:p-5 z-50 flex flex-col gap-3 animate-fade-in text-left">
-                    <div className="border-b border-sand/10 pb-2">
-                      <h4 className="font-serif text-sm font-bold text-forest flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-olive" /> Invite a Merchant
-                      </h4>
-                      <p className="text-[10px] text-bark/40 font-medium">Get 1,000 free credits for each successful referral.</p>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-bold text-forest uppercase tracking-wider block">Your Referral Link</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          readOnly
-                          value={typeof window !== "undefined" ? `${window.location.origin}/onboarding?ref=${referralCode}` : ""}
-                          className="flex-1 bg-ivory border border-sand/20 rounded-xl px-2.5 py-2 text-[11px] text-bark/60 font-semibold outline-none truncate"
-                        />
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(`${window.location.origin}/onboarding?ref=${referralCode}`);
-                            setReferralCopied(true);
-                            setTimeout(() => setReferralCopied(false), 2000);
-                          }}
-                          className="bg-forest hover:bg-forest/90 text-cream px-3 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex-shrink-0"
-                        >
-                          {referralCopied ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="bg-ivory/50 border border-sand/15 rounded-xl p-2.5 flex justify-between items-center text-[10px]">
-                      <div>
-                        <p className="text-[8px] font-bold uppercase text-bark/40">Total Referrals</p>
-                        <p className="font-serif text-sm font-bold text-forest mt-0.5">{referralsCount}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[8px] font-bold uppercase text-bark/40">Earned Credits</p>
-                        <p className="font-serif text-xs font-bold text-olive mt-0.5">{(referralsCount * 1000).toLocaleString()} cr</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* Notification Bell (Sound Mute/Unmute toggle for new orders) */}
             <div data-tour-id="notification-bell">
@@ -1797,18 +1374,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 
 
-        {/* Out of Credits Alert Banner */}
-        {credits <= 0 && !loadingSettings && (
-          <div className="bg-terracotta/10 border-b border-terracotta/20 px-6 py-2.5 flex items-center justify-between text-xs text-terracotta flex-shrink-0 animate-pulse">
+        {/* Past Due Alert Banner */}
+        {subscriptionStatus === "past_due" && !loadingSettings && userRole !== "PlatformAdmin" && (
+          <div className="bg-terracotta/10 border-b border-terracotta/20 px-6 py-2.5 flex items-center justify-between text-xs text-terracotta flex-shrink-0">
             <div className="flex items-center gap-2 font-medium">
-              <span className="inline-block w-2.5 h-2.5 rounded-full bg-terracotta animate-ping" />
-              <span>You have 0 credits remaining. Your APIs are frozen and customers cannot place orders. Please recharge immediately to resume services.</span>
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Your $25/month Stripe payment failed. Please update your card to keep your dashboard active.</span>
             </div>
             <button
-              onClick={() => setShowSubscriptionModal(true)}
+              onClick={handleOpenBillingPortal}
               className="bg-terracotta hover:bg-terracotta-dark text-cream font-bold px-3 py-1 rounded-lg text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
             >
-              Buy Credits
+              Update Card
             </button>
           </div>
         )}
@@ -1890,63 +1467,82 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 );
               }
 
-              // UK setup fee enforcer
-              if (country === "United Kingdom" && !setupFeePaid && userRole !== "PlatformAdmin") {
+              // Card-Required Account Activation Gate (30-Day Free Trial -> $25/mo auto-billed via Stripe)
+              if (!subscribed && userRole !== "PlatformAdmin") {
+                const isPastDue = subscriptionStatus === "past_due";
                 return (
-                  <div className="relative min-h-[60vh] flex items-center justify-center p-6">
-                    <div className="absolute inset-0 bg-ivory/50 backdrop-blur-sm z-10" />
-                    <div className="relative bg-[#fff9e6] border border-[#f0c23a]/40 rounded-2xl p-8 max-w-md shadow-xl text-center z-20 space-y-6 animate-fade-in">
-                      <div className="w-14 h-14 bg-terracotta/10 text-terracotta rounded-full flex items-center justify-center mx-auto shadow-sm">
-                        <AlertTriangle className="w-6 h-6 text-terracotta animate-pulse" />
+                  <div className="relative min-h-[70vh] flex items-center justify-center p-6">
+                    <div className="relative bg-cream border border-sand/25 rounded-3xl p-8 max-w-lg w-full shadow-2xl text-center space-y-6 animate-fade-in">
+                      <div className="w-16 h-16 bg-forest/10 text-forest rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                        <CreditCard className="w-8 h-8" />
                       </div>
                       <div className="space-y-2">
-                        <h3 className="font-serif text-xl font-bold text-forest">UK Setup Fee Required</h3>
-                        <p className="text-xs text-bark/60 leading-relaxed font-light">
-                          To activate and access your store dashboard in the United Kingdom region, a one-time setup fee of <strong>£50.00 GBP</strong> is required.
+                        <span className="inline-block px-3 py-1 rounded-full bg-olive/10 text-olive text-[10px] font-bold uppercase tracking-widest">
+                          {accountPlan} Package · Stripe USD Billing
+                        </span>
+                        <h3 className="font-serif text-2xl font-bold text-forest">
+                          {isPastDue
+                            ? "Update Your Card to Restore Access"
+                            : !hasUsedTrial
+                              ? "Activate Your Account — 30-Day Free Trial"
+                              : "Renew Your $25/Month Subscription"}
+                        </h3>
+                        <p className="text-xs text-bark/65 leading-relaxed max-w-md mx-auto">
+                          {isPastDue
+                            ? "Your $25.00 USD monthly auto-debit could not be completed. Update your payment card in Stripe to immediately unlock your dashboard."
+                            : !hasUsedTrial
+                              ? "A valid debit or credit card is required to activate your store. You pay $0.00 today for 30 days free—after 30 days, your card is automatically billed $25.00 USD/month. Cancel anytime."
+                              : "Subscribe at $25.00 USD/month via Stripe to reactivate your store dashboard with unlimited orders and zero setup fees."}
                         </p>
                       </div>
-                      <div className="flex flex-col gap-2 pt-2">
-                        <button
-                          onClick={handlePayLayoutSetupFee}
-                          className="w-full bg-terracotta hover:bg-terracotta/95 text-cream py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <CreditCard className="w-4 h-4" />
-                          <span>Pay Setup Fee Now</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
 
-              // Freeze state block (Phase 5)
-              if (isFrozen && isEditorRoute) {
-                return (
-                  <div className="relative min-h-[60vh] flex items-center justify-center p-6">
-                    <div className="absolute inset-0 bg-ivory/50 backdrop-blur-sm z-10" />
-                    <div className="relative bg-cream border border-sand/15 rounded-2xl p-8 max-w-md shadow-xl text-center z-20 space-y-6 animate-fade-in">
-                      <div className="w-14 h-14 bg-terracotta/10 text-terracotta rounded-full flex items-center justify-center mx-auto shadow-sm">
-                        <Lock className="w-6 h-6 animate-bounce" />
+                      <div className="bg-white border border-sand/15 rounded-2xl p-4 text-left space-y-2 text-xs text-bark/75">
+                        <div className="flex justify-between font-bold text-forest border-b border-sand/10 pb-2">
+                          <span>Due Today</span>
+                          <span>{!hasUsedTrial && !isPastDue ? "$0.00 USD" : "$25.00 USD"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>After 30-Day Free Trial</span>
+                          <span className="font-bold text-forest">$25.00 USD / month</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Setup Fees &amp; Order Credits</span>
+                          <span className="font-bold text-olive">$0 (None)</span>
+                        </div>
                       </div>
-                      <div className="space-y-2">
-                        <h3 className="font-serif text-xl font-bold text-forest">Store Settings Frozen</h3>
-                        <p className="text-xs text-bark/60 leading-relaxed font-light">
-                          Your 48-hour trial period has ended and you have no remaining credits. Access to editor panels is temporarily restricted until platform credits are purchased.
-                        </p>
-                      </div>
-                      <div className="flex flex-col gap-2 pt-2">
+
+                      <div className="flex flex-col gap-3 pt-1">
+                        {isPastDue && cardOnFile ? (
+                          <button
+                            onClick={handleOpenBillingPortal}
+                            disabled={openingPortal}
+                            className="w-full bg-forest hover:bg-forest-dark disabled:opacity-60 text-cream py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                          >
+                            {openingPortal ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                            <span>{openingPortal ? "Opening Stripe..." : "Update Card in Stripe"}</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={handleStartSubscriptionCheckout}
+                            disabled={startingCheckout}
+                            className="w-full bg-forest hover:bg-forest-dark disabled:opacity-60 text-cream py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                          >
+                            {startingCheckout ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                            <span>
+                              {startingCheckout
+                                ? "Redirecting to Stripe..."
+                                : !hasUsedTrial
+                                  ? "Add Card & Start 30-Day Free Trial"
+                                  : "Subscribe Now — $25/month"}
+                            </span>
+                          </button>
+                        )}
                         <button
-                          onClick={() => setShowSubscriptionModal(true)}
-                          className="w-full bg-forest hover:bg-forest-dark text-cream py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                          onClick={signOut}
+                          className="text-[11px] font-semibold text-bark/50 hover:text-forest transition-colors cursor-pointer"
                         >
-                          Unlock Store & Buy Credits
+                          Sign out of {currentUser}
                         </button>
-                        <Link
-                          href="/dashboard"
-                          className="text-xs text-bark/50 hover:text-forest underline transition-colors"
-                        >
-                          Return to Dashboard Home
-                        </Link>
                       </div>
                     </div>
                   </div>
@@ -2171,41 +1767,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
 
-
-      {/* Referral Congratulations Modal */}
-      {unseenReferrals.length > 0 && (
-        <div className="fixed inset-0 bg-bark/80 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
-          <div className="bg-cream border border-sand/20 rounded-3xl p-8 max-w-md w-full shadow-2xl text-center space-y-6 animate-fade-in">
-            <div className="w-16 h-16 bg-olive/10 text-olive rounded-2xl flex items-center justify-center mx-auto shadow-md relative">
-              <Sparkles className="w-8 h-8 text-olive animate-pulse" />
-              <div className="absolute -top-1 -right-1 w-4 h-4 bg-terracotta rounded-full animate-ping" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="font-serif text-2xl font-bold text-forest">Referral Bonus Credited!</h2>
-              <p className="text-sm font-semibold text-olive">+{(unseenReferrals.length * 1000).toLocaleString()} Free API Credits</p>
-              <p className="text-xs text-bark/60 leading-relaxed font-light mt-3">
-                Awesome! The following merchant{unseenReferrals.length > 1 ? "s" : ""} you referred signed up successfully:
-              </p>
-              <div className="my-3 py-2 px-3 bg-ivory rounded-xl border border-sand/15 max-h-24 overflow-y-auto space-y-1">
-                {unseenReferrals.map((name, i) => (
-                  <p key={i} className="text-xs font-bold text-forest">{name}</p>
-                ))}
-              </div>
-              <p className="text-[11px] text-bark/40 leading-relaxed font-light">
-                We've added the referral bonus credits to your balance. Thank you for growing the my247food merchant community!
-              </p>
-            </div>
-
-            <button
-              onClick={handleDismissReferrals}
-              className="w-full bg-forest hover:bg-forest-dark text-cream py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-md cursor-pointer"
-            >
-              Awesome, Thanks!
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* What's New & Daily Announcements Modal */}
       <AnnouncementModal />
