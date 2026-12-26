@@ -11,6 +11,7 @@ import { StorefrontProvider, useStorefront, palettes } from "./StorefrontContext
 import GoogleLoginButton from "../../components/GoogleLoginButton";
 import TemplateOneShell from "../../components/storefront/templates/templateone/TemplateOneShell";
 import FrameViewportGuard from "../../components/storefront/FrameViewportGuard";
+import { getGoogleMapsDirectionsUrl } from "../../components/storefront/MerchantLocationMap";
 
 const isImageSrc = (src: string) => {
   if (!src) return false;
@@ -689,7 +690,22 @@ const LayoutContent: React.FC<LayoutContentProps> = ({ children }) => {
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
-                <span>{paymentSettings?.address || "123 Food Street, Phoenix, AZ 85001"}</span>
+                {paymentSettings?.address ? (
+                  <a
+                    href={getGoogleMapsDirectionsUrl(paymentSettings.address)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline"
+                    title="Get directions in Google Maps"
+                  >
+                    <span>{paymentSettings.address}</span>
+                    <span style={{ color: selectedTheme.accent }} className="block text-[11px] font-bold mt-0.5">
+                      Get Directions →
+                    </span>
+                  </a>
+                ) : (
+                  <span>123 Food Street, Phoenix, AZ 85001</span>
+                )}
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 shrink-0" /> <span>{paymentSettings?.email || "hello@tastybites.com"}</span>

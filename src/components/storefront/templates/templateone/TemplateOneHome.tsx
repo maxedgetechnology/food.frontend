@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useStorefront, Product } from "@/app/[slug]/StorefrontContext";
 import { resolveTemplateOneContent, formatWhatsAppUrl } from "../themeRegistry";
+import MerchantLocationMap from "../../MerchantLocationMap";
 
 const PLACEHOLDER_IMAGE =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='450' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='1.2'><rect width='24' height='24' fill='%23111111'/><circle cx='12' cy='12' r='6'/></svg>";
@@ -848,6 +849,16 @@ export default function TemplateOneHome() {
           </div>
         </div>
       </section>
+
+      {/* ═══ INTERACTIVE LOCATION MAP & GOOGLE DIRECTIONS ═══ */}
+      <MerchantLocationMap
+        restaurantName={restaurantName}
+        address={paymentSettings?.address || content.locationLabel}
+        phone={paymentSettings?.phone}
+        hoursLabel={content.hoursLabel}
+        variant="templateone"
+        accentColor={accentCrimson}
+      />
     </div>
   );
 }

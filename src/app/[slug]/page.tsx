@@ -10,6 +10,7 @@ import {
 import { useStorefront } from "./StorefrontContext";
 import CleanUsersChatPage from "../chat/page";
 import TemplateOneHome from "../../components/storefront/templates/templateone/TemplateOneHome";
+import MerchantLocationMap, { getGoogleMapsDirectionsUrl } from "../../components/storefront/MerchantLocationMap";
 
 const imgUrl = (img: string) => {
   const PLACEHOLDER_IMAGE = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 24 24' fill='none' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><rect width='24' height='24' rx='2' ry='2' fill='%23f9f9f9'/><rect x='3' y='3' width='18' height='18' rx='2' ry='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/></svg>";
@@ -310,7 +311,22 @@ export default function StorefrontHomePage() {
                 </div>
                 <div>
                   <span className="text-[10px] text-[#7A8A85] block font-bold uppercase tracking-wider">Address</span>
-                  <span className="font-bold text-[#1A3B32]">{paymentSettings?.address || "123 Food Street, Phoenix, AZ 85001"}</span>
+                  {paymentSettings?.address ? (
+                    <a
+                      href={getGoogleMapsDirectionsUrl(paymentSettings.address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: selectedTheme.textForest }}
+                      className="font-bold hover:underline block"
+                    >
+                      {paymentSettings.address}
+                      <span style={{ color: selectedTheme.accent }} className="block text-[11px] font-bold mt-0.5">
+                        Get Directions in Google Maps →
+                      </span>
+                    </a>
+                  ) : (
+                    <span className="font-bold text-[#1A3B32]">123 Food Street, Phoenix, AZ 85001</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -384,6 +400,19 @@ export default function StorefrontHomePage() {
           </div>
         </div>
       </section>
+
+      {/* --- INTERACTIVE MERCHANT LOCATION MAP --- */}
+      {paymentSettings?.address && (
+        <section className="px-6 md:px-16 pb-16 max-w-6xl mx-auto">
+          <MerchantLocationMap
+            restaurantName={restaurantName}
+            address={paymentSettings.address}
+            phone={paymentSettings.phone}
+            variant="classic"
+            selectedTheme={selectedTheme}
+          />
+        </section>
+      )}
 
       {/* --- CTA BOOKING --- */}
       <section style={{ borderTopColor: selectedTheme.border }} className="px-6 md:px-16 py-20 text-center border-t">

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useStorefront } from "@/app/[slug]/StorefrontContext";
 import { resolveTemplateOneContent } from "../themeRegistry";
+import { getGoogleMapsDirectionsUrl } from "../../MerchantLocationMap";
 
 const isImageSrc = (src?: string) => {
   if (!src) return false;
@@ -136,10 +137,18 @@ export default function TemplateOneShell({ children }: TemplateOneShellProps) {
               {content.hoursLabel}
             </span>
             {content.locationLabel && (
-              <span className="inline-flex items-center gap-1.5">
+              <a
+                href={getGoogleMapsDirectionsUrl(paymentSettings?.address || content.locationLabel)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Get directions in Google Maps"
+                className="inline-flex items-center gap-1.5 hover:text-[#F4BC20] transition-colors"
+              >
                 <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: accentGold }} />
-                {content.locationLabel}
-              </span>
+                <span className="underline decoration-[#F4BC20]/40 underline-offset-4">
+                  {content.locationLabel}
+                </span>
+              </a>
             )}
           </div>
         </div>
@@ -449,7 +458,18 @@ export default function TemplateOneShell({ children }: TemplateOneShellProps) {
                       className="w-4 h-4 mt-1 shrink-0"
                       style={{ color: accentCrimson }}
                     />
-                    <span>{paymentSettings.address}</span>
+                    <a
+                      href={getGoogleMapsDirectionsUrl(paymentSettings.address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#F4BC20] transition-colors"
+                      title="Open directions in Google Maps"
+                    >
+                      <span className="block">{paymentSettings.address}</span>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#F4BC20] inline-block mt-0.5">
+                        Get Directions →
+                      </span>
+                    </a>
                   </li>
                 )}
                 <li className="flex items-center gap-2.5">
